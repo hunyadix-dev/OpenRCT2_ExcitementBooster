@@ -20,6 +20,7 @@
 #include <openrct2/actions/GameActionRunner.h>
 #include <openrct2/actions/general/LoadOrQuitAction.h>
 #include <openrct2/drawing/Rectangle.h>
+#include <openrct2/drawing/UiTheme.h>
 #include <openrct2/interface/ColourWithFlags.h>
 #include <openrct2/scenes/SceneManager.h>
 #include <openrct2/scenes/editor/EditorScene.h>
@@ -295,7 +296,26 @@ namespace OpenRCT2::Ui::Windows
 
         void onDraw(RenderTarget& rt) override
         {
-            Rectangle::filter(rt, _filterRect, FilterPaletteID::palette51);
+            if (!UiTheme::isActive())
+            {
+                Rectangle::filter(rt, _filterRect, FilterPaletteID::palette51);
+                drawWidgets(rt);
+                return;
+            }
+
+            // One card for the whole bar, with hairlines between the icons.
+            UiTheme::drawMenuCard(rt, _filterRect, windowPos);
+            const Widget* previous = nullptr;
+            for (auto i = 0; i < WIDX_NEW_VERSION; i++)
+            {
+                const auto& widget = widgets[i];
+                if (!widget.isVisible())
+                    continue;
+                if (previous != nullptr)
+                    UiTheme::drawRuleV(
+                        rt, windowPos.x + widget.left, windowPos.y + widget.top + 8, windowPos.y + widget.bottom - 6);
+                previous = &widget;
+            }
             drawWidgets(rt);
         }
     };

@@ -750,4 +750,34 @@ namespace OpenRCT2::Drawing::UiTheme
         }
         drawBox(rt, rect, Bevel::sunken);
     }
+
+    void drawMenuCard(RenderTarget& rt, const ScreenRect& rect, const ScreenCoordsXY& surfaceOrigin)
+    {
+        BypassRemap bypass;
+        if (style() == UiStyle::ivory)
+        {
+            // An ivory card crowned with the same gold rule as the window title bars.
+            drawCutBox(rt, rect, Ivory::kCanvas, Ivory::kBorder);
+            if (!isTooSmall(rect, 2))
+            {
+                const int32_t t = rect.getTop();
+                Rectangle::fill(rt, { { rect.getLeft() + 1, t + 1 }, { rect.getRight() - 1, t + 2 } }, Ivory::kAccent);
+            }
+            return;
+        }
+        drawSheet(rt, rect, surfaceOrigin);
+    }
+
+    void drawIconHighlight(RenderTarget& rt, const ScreenRect& rect, bool pressed)
+    {
+        BypassRemap bypass;
+        if (style() == UiStyle::ivory)
+        {
+            // A pale gold tile, inset so neighbouring tiles never touch.
+            const auto tile = inflate(rect, -2);
+            drawCutBox(rt, tile, Ivory::kDivider, pressed ? Ivory::kAccentDeep : Ivory::kAccent);
+            return;
+        }
+        drawBox(rt, rect, pressed ? Bevel::pressed : Bevel::raised);
+    }
 } // namespace OpenRCT2::Drawing::UiTheme

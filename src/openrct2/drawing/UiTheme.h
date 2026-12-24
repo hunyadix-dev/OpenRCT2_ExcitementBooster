@@ -123,6 +123,12 @@ namespace OpenRCT2::Drawing::UiTheme
     // The square of a checkbox.
     void drawCheckbox(RenderTarget& rt, const ScreenRect& rect, bool checked);
 
+    // The card behind a floating bar of icon buttons, such as the title screen menu.
+    void drawMenuCard(RenderTarget& rt, const ScreenRect& rect, const ScreenCoordsXY& surfaceOrigin);
+
+    // Highlight behind a flat icon button on such a card, when hovered or pressed.
+    void drawIconHighlight(RenderTarget& rt, const ScreenRect& rect, bool pressed);
+
     // Rules, as used by group boxes and separators.
     void drawRuleH(RenderTarget& rt, int32_t left, int32_t right, int32_t y);
     void drawRuleV(RenderTarget& rt, int32_t x, int32_t top, int32_t bottom);

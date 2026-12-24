@@ -219,6 +219,15 @@ namespace OpenRCT2::Ui
 
         auto colour = w.colours[widget.colour];
 
+        if (UiTheme::isActive() && widgetIsFlatIcon(w, widgetIndex))
+        {
+            const bool pressed = borderStyle == Rectangle::BorderStyle::inset;
+            if (pressed || widgetIsHighlighted(w, widgetIndex))
+                UiTheme::drawIconHighlight(rt, rect, pressed);
+            WidgetDrawImage(rt, w, widgetIndex);
+            return;
+        }
+
         if (UiTheme::isActive())
         {
             const bool pressed = borderStyle == Rectangle::BorderStyle::inset;
@@ -898,6 +907,13 @@ namespace OpenRCT2::Ui
             return true;
         }
         return false;
+    }
+
+    bool widgetIsFlatIcon(const WindowBase& w, WidgetIndex widgetIndex)
+    {
+        if (!UiTheme::isEnabled() || w.widgets[widgetIndex].type != WidgetType::imgBtn)
+            return false;
+        return w.classification == WindowClass::titleMenu || w.classification == WindowClass::titleExit;
     }
 
     bool widgetIsHighlighted(const WindowBase& w, WidgetIndex widgetIndex)

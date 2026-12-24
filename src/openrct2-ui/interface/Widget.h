@@ -261,6 +261,9 @@ namespace OpenRCT2::Ui
     bool widgetIsVisible(const WindowBase& w, WidgetIndex widgetIndex);
     bool widgetIsPressed(const WindowBase& w, WidgetIndex widgetIndex);
     bool widgetIsHighlighted(const WindowBase& w, WidgetIndex widgetIndex);
+    // Icon buttons on the title screen menu draw flat, with a highlight only when hovered or pressed, while a
+    // restyled UI is selected.
+    bool widgetIsFlatIcon(const WindowBase& w, WidgetIndex widgetIndex);
     void widgetScrollGetPart(
         WindowBase& w, const Widget* widget, const ScreenCoordsXY& screenCoords, ScreenCoordsXY& retScreenCoords,
         int32_t* output_scroll_area, int32_t* scroll_id);

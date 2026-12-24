@@ -1030,7 +1030,8 @@ namespace OpenRCT2
                 return;
 
             if (w->widgets[gHoverWidget.widgetIndex].type == WidgetType::flatBtn
-                || w->widgets[gHoverWidget.widgetIndex].type == WidgetType::hiddenButton)
+                || w->widgets[gHoverWidget.widgetIndex].type == WidgetType::hiddenButton
+                || widgetIsFlatIcon(*w, gHoverWidget.widgetIndex))
             {
                 windowMgr->InvalidateWidgetByNumber(
                     gHoverWidget.windowClassification, gHoverWidget.windowNumber, gHoverWidget.widgetIndex);

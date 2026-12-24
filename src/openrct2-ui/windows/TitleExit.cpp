@@ -12,6 +12,7 @@
 #include <openrct2-ui/windows/Windows.h>
 #include <openrct2/Context.h>
 #include <openrct2/SpriteIds.h>
+#include <openrct2/drawing/UiTheme.h>
 #include <openrct2/ui/WindowManager.h>
 
 namespace OpenRCT2::Ui::Windows
@@ -47,6 +48,11 @@ namespace OpenRCT2::Ui::Windows
 
         void onDraw(Drawing::RenderTarget& rt) override
         {
+            if (Drawing::UiTheme::isActive())
+            {
+                const ScreenRect card{ windowPos, windowPos + ScreenCoordsXY{ width - 1, height - 1 } };
+                Drawing::UiTheme::drawMenuCard(rt, card, windowPos);
+            }
             drawWidgets(rt);
         }
     };

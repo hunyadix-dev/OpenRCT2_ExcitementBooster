@@ -571,8 +571,8 @@ static constexpr float kWindowScrollLocations[][2] = {
         }
     }
 
-    // Framed windows (regular windows and prompts), dropdown menus and the panels along the bottom are drawn on parchment.
-    // The floating top toolbar, title menu and tooltips keep their own look.
+    // Framed windows (regular windows and prompts), dropdown menus, the panels along the bottom and the title screen menu
+    // are restyled. The floating top toolbar and tooltips keep their own look.
     static bool usesPaperStyle(const WindowBase& w)
     {
         if (!Drawing::UiTheme::isEnabled())
@@ -585,6 +585,9 @@ static constexpr float kWindowScrollLocations[][2] = {
             case WindowClass::gameStatusBar:
             case WindowClass::editorStepController:
             case WindowClass::dropdown:
+            case WindowClass::titleMenu:
+            case WindowClass::titleExit:
+            case WindowClass::titleOptions:
                 return true;
             default:
                 break;
