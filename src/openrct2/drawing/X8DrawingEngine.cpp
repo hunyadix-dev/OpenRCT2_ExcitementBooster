@@ -666,7 +666,7 @@ void X8DrawingContext::DrawTTFBitmap(
         DrawTTFBitmapInternal<false>(rt, bgColor, surface, x, y + 1, 0);
         DrawTTFBitmapInternal<false>(rt, bgColor, surface, x, y - 1, 0);
     }
-    if (info.colourFlags.has(ColourFlag::inset))
+    if (info.colourFlags.has(ColourFlag::inset) && bgColor != PaletteIndex::transparent)
     {
         DrawTTFBitmapInternal<false>(rt, bgColor, surface, x + 1, y + 1, 0);
     }

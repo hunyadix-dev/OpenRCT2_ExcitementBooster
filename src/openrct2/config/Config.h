@@ -230,6 +230,7 @@ namespace OpenRCT2::Config
         int32_t heightBig;
         bool enableHinting;
         int32_t hintingThreshold;
+        bool modernFont; // Inter instead of the game's sprite font, for languages that use the sprite font
     };
 
     struct Plugin

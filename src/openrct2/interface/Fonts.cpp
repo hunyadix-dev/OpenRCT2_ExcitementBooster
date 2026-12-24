@@ -121,6 +121,13 @@ TTFFontSetDescriptor TTFFontNotoNaskhArabic = { {
     { "NotoNaskhArabic-Regular.ttf", "Noto Naskh Arabic", 12, 1, -3, 14, HINTING_THRESHOLD_MEDIUM, nullptr },
     { "NotoNaskhArabic-Regular.ttf", "Noto Naskh Arabic",  9, 1, -2,  9, HINTING_THRESHOLD_MEDIUM, nullptr },
 } };
+// Inter, a clean sans close to the research tree design deck's lettering: regular for small text, semibold for the main
+// text (in FontStyle order: small, medium, tiny).
+TTFFontSetDescriptor TTFFontInter = { {
+    { "Inter-Regular.otf",  "Inter:style=Regular", 10, 0, -1, 11, HINTING_THRESHOLD_LOW, nullptr },
+    { "Inter-SemiBold.otf", "Inter SemiBold", 11, 0, -1, 12, HINTING_THRESHOLD_LOW, nullptr },
+    { "Inter-Medium.otf",   "Inter Medium",    8, 0, -1,  9, HINTING_THRESHOLD_LOW, nullptr },
+} };
 // clang-format on
 #endif // DISABLE_TTF
 
@@ -173,6 +180,15 @@ void TryLoadFonts(LocalisationService& localisationService)
 #ifndef DISABLE_TTF
     auto currentLanguage = localisationService.GetCurrentLanguage();
     TTFontFamily const* fontFamily = LanguagesDescriptors[currentLanguage].font_family;
+
+    if (fontFamily == kFamilyOpenRCT2Sprite && Config::Get().fonts.modernFont)
+    {
+        if (LoadFont(localisationService, &TTFFontInter))
+        {
+            return;
+        }
+        LOG_VERBOSE("Unable to load the modern font (Inter) -- using the sprite font.");
+    }
 
     if (fontFamily != kFamilyOpenRCT2Sprite)
     {

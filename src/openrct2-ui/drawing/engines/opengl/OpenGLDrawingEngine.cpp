@@ -1231,7 +1231,7 @@ void OpenGLDrawingContext::DrawTTFBitmap(
             command.zoom = 1.0f;
         }
     }
-    if (info.colourFlags.has(ColourFlag::inset))
+    if (info.colourFlags.has(ColourFlag::inset) && info.palette.shadowOutline != PaletteIndex::transparent)
     {
         DrawRectCommand& command = _commandBuffers.rects.allocate();
         command.clip = { clip.getLeft(), clip.getTop(), clip.getRight(), clip.getBottom() };

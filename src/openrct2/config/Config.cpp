@@ -617,6 +617,7 @@ namespace OpenRCT2::Config
             model->heightBig = reader->GetInt32("height_big", false);
             model->enableHinting = reader->GetBoolean("enable_hinting", true);
             model->hintingThreshold = reader->GetInt32("hinting_threshold", false);
+            model->modernFont = reader->GetBoolean("modern_font", false);
         }
     }
 
@@ -638,6 +639,7 @@ namespace OpenRCT2::Config
         writer->WriteInt32("height_big", model->heightBig);
         writer->WriteBoolean("enable_hinting", model->enableHinting);
         writer->WriteInt32("hinting_threshold", model->hintingThreshold);
+        writer->WriteBoolean("modern_font", model->modernFont);
     }
 
     static void ReadPlugin(IIniReader* reader)

@@ -742,6 +742,17 @@ namespace OpenRCT2::Drawing
             else
             {
                 TextColours newPalette = {};
+#ifndef DISABLE_TTF
+                if (info.textDrawFlags.has(TextDrawFlag::ttf))
+                {
+                    // Smoothed TrueType letters have no room for the engraved look: a muted fill and no shadow.
+                    newPalette.fill = UiTheme::isEnabled() ? UiTheme::disabledInk(false).fill
+                                                           : getColourMap(colour.colour).midDark;
+                    newPalette.shadowOutline = PaletteIndex::transparent;
+                    info.palette = newPalette;
+                    return;
+                }
+#endif // DISABLE_TTF
                 if (UiTheme::isActive())
                 {
                     // Disabled text on the light surfaces: faded ink.

@@ -462,7 +462,11 @@ namespace OpenRCT2::Platform
             // Western (sans-)serif font. We therefore ignore substitutions FontConfig provides,
             // and instead rely on exact matches on the fonts predefined for each font family.
             FcChar8* matched_font_face = nullptr;
-            if (FcPatternGetString(match, FC_FULLNAME, 0, &matched_font_face) == FcResultMatch
+            FcChar8* matched_file = nullptr;
+            const bool fileMatches = font.filename != nullptr
+                && FcPatternGetString(match, FC_FILE, 0, &matched_file) == FcResultMatch
+                && Path::GetFileName(reinterpret_cast<const char*>(matched_file)) == font.filename;
+            if (!fileMatches && FcPatternGetString(match, FC_FULLNAME, 0, &matched_font_face) == FcResultMatch
                 && strcmp(font.font_name, reinterpret_cast<const char*>(matched_font_face)) != 0)
             {
                 LOG_VERBOSE("FontConfig provided substitute font %s -- disregarding.", matched_font_face);
