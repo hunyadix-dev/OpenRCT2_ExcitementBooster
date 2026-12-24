@@ -15,7 +15,6 @@
 #include "../GameState.h"
 #include "../OpenRCT2.h"
 #include "../actions/GameActionRunner.h"
-#include "../actions/park/ParkSetResearchFundingAction.h"
 #include "../config/Config.h"
 #include "../core/BitSet.hpp"
 #include "../core/EnumUtils.hpp"
@@ -33,18 +32,13 @@
 #include "../ui/WindowManager.h"
 #include "../windows/Intent.h"
 #include "../world/Scenery.h"
+#include "Finance.h"
 #include "NewsItem.h"
+#include "ResearchTree.h"
 
 #include <iterator>
 
 using namespace OpenRCT2;
-
-static constexpr int32_t _researchRate[] = {
-    0,
-    160,
-    250,
-    400,
-};
 
 static bool _researchedRideTypes[RIDE_TYPE_COUNT];
 static bool _researchedRideEntries[kMaxRideObjects];
@@ -95,29 +89,29 @@ void ResearchUpdateUncompletedTypes()
 static void ResearchCalculateExpectedDate()
 {
     auto& gameState = getGameState();
-    if (gameState.researchProgressStage == RESEARCH_STAGE_INITIAL_RESEARCH
-        || gameState.researchFundingLevel == RESEARCH_FUNDING_NONE)
+    const auto& tree = gameState.researchTree;
+    if (!tree.current.has_value() || *tree.current >= tree.nodes.size())
     {
         gameState.researchExpectedDay = 255;
+        return;
     }
-    else
-    {
-        auto& date = GetDate();
 
-        int32_t progressRemaining = gameState.researchProgressStage == RESEARCH_STAGE_COMPLETING_DESIGN ? 0x10000 : 0x20000;
-        progressRemaining -= gameState.researchProgress;
-        int32_t daysRemaining = (progressRemaining / _researchRate[gameState.researchFundingLevel]) * 128;
+    // Every node takes the same time at the same rate; waiting for a payment is not counted.
+    auto& date = GetDate();
+    const auto& node = tree.nodes[*tree.current];
+    const int32_t progressRemaining = static_cast<int32_t>(
+        kResearchNodeDuration - std::min(node.progress, kResearchNodeDuration));
+    const int32_t daysRemaining = (progressRemaining / static_cast<int32_t>(kResearchNodeStep)) * 128;
 
-        int32_t expectedDay = date.GetMonthTicks() + (daysRemaining & 0xFFFF);
-        int32_t dayQuotient = expectedDay / 0x10000;
-        int32_t dayRemainder = expectedDay % 0x10000;
+    int32_t expectedDay = date.GetMonthTicks() + (daysRemaining & 0xFFFF);
+    int32_t dayQuotient = expectedDay / 0x10000;
+    int32_t dayRemainder = expectedDay % 0x10000;
 
-        int32_t expectedMonth = DateGetMonth(date.GetMonthsElapsed() + dayQuotient + (daysRemaining >> 16));
-        expectedDay = (dayRemainder * Date::GetDaysInMonth(expectedMonth)) >> 16;
+    int32_t expectedMonth = DateGetMonth(date.GetMonthsElapsed() + dayQuotient + (daysRemaining >> 16));
+    expectedDay = (dayRemainder * Date::GetDaysInMonth(expectedMonth)) >> 16;
 
-        gameState.researchExpectedDay = expectedDay;
-        gameState.researchExpectedMonth = expectedMonth;
-    }
+    gameState.researchExpectedDay = expectedDay;
+    gameState.researchExpectedMonth = expectedMonth;
 }
 
 static void ResearchInvalidateRelatedWindows()
@@ -125,47 +119,6 @@ static void ResearchInvalidateRelatedWindows()
     auto* windowMgr = Ui::GetWindowManager();
     windowMgr->InvalidateByClass(WindowClass::constructRide);
     windowMgr->InvalidateByClass(WindowClass::research);
-}
-
-static void ResearchMarkAsFullyCompleted()
-{
-    auto& gameState = getGameState();
-    gameState.researchProgress = 0;
-    gameState.researchProgressStage = RESEARCH_STAGE_FINISHED_ALL;
-    ResearchInvalidateRelatedWindows();
-
-    // Reset funding to 0 if no more rides.
-    auto gameAction = GameActions::ParkSetResearchFundingAction(gameState.researchPriorities, 0);
-    GameActions::Execute(&gameAction, gameState);
-}
-
-/**
- *
- *  rct2: 0x00684BE5
- */
-static void ResearchNextDesign()
-{
-    auto& gameState = getGameState();
-    if (gameState.researchItemsUninvented.empty())
-    {
-        ResearchMarkAsFullyCompleted();
-        return;
-    }
-
-    // Try to find a research item of a matching type, if none found, use any first item
-    auto it = std::find_if(
-        gameState.researchItemsUninvented.begin(), gameState.researchItemsUninvented.end(),
-        [&gameState](const auto& e) { return gameState.researchPriorities.has(e.category); });
-    if (it == gameState.researchItemsUninvented.end())
-    {
-        it = gameState.researchItemsUninvented.begin();
-    }
-
-    gameState.researchNextItem = *it;
-    gameState.researchProgress = 0;
-    gameState.researchProgressStage = RESEARCH_STAGE_DESIGNING;
-
-    ResearchInvalidateRelatedWindows();
 }
 
 static void MarkResearchItemInvented(const ResearchItem& researchItem)
@@ -303,6 +256,139 @@ void ResearchFinishItem(const ResearchItem& researchItem)
     }
 }
 
+static bool ResearchItemIsInvented(const GameState_t& gameState, const ResearchItem& item)
+{
+    return std::find(gameState.researchItemsInvented.begin(), gameState.researchItemsInvented.end(), item)
+        != gameState.researchItemsInvented.end();
+}
+
+static ResearchIsInventedFunc ResearchInventedLookup(const GameState_t& gameState)
+{
+    return [&gameState](const ResearchItem& item) { return ResearchItemIsInvented(gameState, item); };
+}
+
+static bool ResearchTabIsPrioritised(const GameState_t& gameState, ResearchTab tab)
+{
+    // The priority checkboxes are per category; a tab is ticked when any of its categories is.
+    for (auto category :
+         { ResearchCategory::transport, ResearchCategory::gentle, ResearchCategory::rollercoaster, ResearchCategory::thrill,
+           ResearchCategory::water, ResearchCategory::shop, ResearchCategory::sceneryGroup })
+    {
+        if (ResearchTabFromCategory(category) == tab && gameState.researchPriorities.has(category))
+            return true;
+    }
+    return false;
+}
+
+void ResearchTreeEnsure(GameState_t& gameState)
+{
+    auto& tree = gameState.researchTree;
+    if (ResearchTreeMatches(tree, gameState.researchItemsInvented, gameState.researchItemsUninvented))
+        return;
+
+    const bool fresh = tree.nodes.empty();
+    const auto groupsWithBase = [](const ResearchItem& item) {
+        // Vehicles of one ride (coaster trains) hang under that ride; stalls and flat rides of one type are separate rides.
+        return item.type == Research::EntryType::ride && RideTypeIsValid(item.baseRideType)
+            && !GetRideTypeDescriptor(item.baseRideType).flags.has(RtdFlag::listVehiclesSeparately);
+    };
+    tree = ResearchTreeRegenerate(tree, gameState.researchItemsInvented, gameState.researchItemsUninvented, groupsWithBase);
+    if (!fresh)
+        return;
+
+    // A park researched under the old system: carry the item being designed over as the current node. Its progress so
+    // far was paid for by the old monthly funding, so the parts it has passed count as paid.
+    if (gameState.researchNextItem.has_value()
+        && (gameState.researchProgressStage == RESEARCH_STAGE_DESIGNING
+            || gameState.researchProgressStage == RESEARCH_STAGE_COMPLETING_DESIGN))
+    {
+        if (auto index = ResearchTreeFind(tree, *gameState.researchNextItem))
+        {
+            if (!ResearchItemIsInvented(gameState, tree.nodes[*index].item))
+            {
+                auto& node = tree.nodes[*index];
+                const uint32_t stageStart = gameState.researchProgressStage == RESEARCH_STAGE_DESIGNING ? 65536 : 131072;
+                node.progress = std::min(stageStart + gameState.researchProgress, kResearchNodeDuration);
+                node.partsPaid = 0;
+                while (node.partsPaid < kResearchPriceParts && node.progress >= ResearchNodePartThreshold(node.partsPaid))
+                    node.partsPaid++;
+                tree.current = index;
+            }
+        }
+    }
+}
+
+static bool ResearchStartNextNode(GameState_t& gameState)
+{
+    auto& tree = gameState.researchTree;
+    const auto isInvented = ResearchInventedLookup(gameState);
+
+    // The queue first, skipping anything that was invented meanwhile or is no longer open.
+    while (!tree.queue.empty())
+    {
+        const auto index = tree.queue.front();
+        tree.queue.erase(tree.queue.begin());
+        if (ResearchTreeIsAvailable(tree, index, isInvented))
+        {
+            tree.current = index;
+            return true;
+        }
+    }
+
+    if (gameState.researchAutoPick)
+    {
+        auto pick = ResearchTreeAutoPick(
+            tree, isInvented, [&gameState](ResearchTab tab) { return ResearchTabIsPrioritised(gameState, tab); });
+        if (!pick)
+            pick = ResearchTreeAutoPick(tree, isInvented, [](ResearchTab) { return true; });
+        if (pick)
+        {
+            tree.current = pick;
+            return true;
+        }
+    }
+    return false;
+}
+
+// Pays the node's next price part; returns false when the park cannot afford it.
+static bool ResearchPayNextPart(GameState_t& gameState, ResearchNode& node)
+{
+    if (!gameState.park.flags.has(ParkFlag::noMoney))
+    {
+        const auto amount = ResearchNodePricePart(node.tier, node.partsPaid);
+        if (gameState.park.cash < amount)
+            return false;
+        FinancePayment(amount, ExpenditureType::research);
+    }
+    node.partsPaid++;
+    return true;
+}
+
+// Keeps the fields from the old research system meaningful for the Development tab, older readers and plugins.
+static void ResearchSyncLegacyFields(GameState_t& gameState)
+{
+    auto& tree = gameState.researchTree;
+    const auto previousStage = gameState.researchProgressStage;
+    if (tree.current.has_value())
+    {
+        const auto& node = tree.nodes[*tree.current];
+        gameState.researchNextItem = node.item;
+        gameState.researchProgressStage = node.progress < 2 * 65536 ? RESEARCH_STAGE_DESIGNING
+                                                                    : RESEARCH_STAGE_COMPLETING_DESIGN;
+        gameState.researchProgress = static_cast<uint16_t>(
+            static_cast<uint64_t>(std::min(node.progress, kResearchNodeDuration)) * 0xFFFF / kResearchNodeDuration);
+    }
+    else
+    {
+        gameState.researchNextItem = std::nullopt;
+        gameState.researchProgress = 0;
+        gameState.researchProgressStage = gameState.researchItemsUninvented.empty() ? RESEARCH_STAGE_FINISHED_ALL
+                                                                                    : RESEARCH_STAGE_INITIAL_RESEARCH;
+    }
+    if (previousStage != gameState.researchProgressStage)
+        ResearchInvalidateRelatedWindows();
+}
+
 /**
  *
  *  rct2: 0x00684C7A
@@ -310,8 +396,6 @@ void ResearchFinishItem(const ResearchItem& researchItem)
 void ResearchUpdate()
 {
     PROFILED_FUNCTION();
-
-    int32_t researchLevel, currentResearchProgress;
 
     if (isInEditorMode())
     {
@@ -324,49 +408,53 @@ void ResearchUpdate()
         return;
     }
 
-    if (gameState.park.flags.has(ParkFlag::noMoney) && gameState.researchFundingLevel == RESEARCH_FUNDING_NONE)
+    ResearchTreeEnsure(gameState);
+    auto& tree = gameState.researchTree;
+
+    // Drop a current node that was invented some other way (cheats, plugins) or no longer exists.
+    if (tree.current.has_value()
+        && (*tree.current >= tree.nodes.size() || ResearchItemIsInvented(gameState, tree.nodes[*tree.current].item)))
     {
-        researchLevel = RESEARCH_FUNDING_NORMAL;
+        tree.current = std::nullopt;
     }
-    else
+    if (!tree.current.has_value() && ResearchStartNextNode(gameState))
     {
-        researchLevel = gameState.researchFundingLevel;
+        ResearchInvalidateRelatedWindows();
+    }
+    if (!tree.current.has_value())
+    {
+        ResearchSyncLegacyFields(gameState);
+        ResearchCalculateExpectedDate();
+        return;
     }
 
-    currentResearchProgress = gameState.researchProgress;
-    currentResearchProgress += _researchRate[researchLevel];
-    if (currentResearchProgress <= 0xFFFF)
+    auto& node = tree.nodes[*tree.current];
+    uint32_t target = std::min(node.progress + kResearchNodeStep, kResearchNodeDuration);
+
+    // The price falls due in four parts; research waits at a part's mark until the park can pay it.
+    while (node.partsPaid < kResearchPriceParts && target >= ResearchNodePartThreshold(node.partsPaid))
     {
-        gameState.researchProgress = currentResearchProgress;
-    }
-    else
-    {
-        switch (gameState.researchProgressStage)
+        if (!ResearchPayNextPart(gameState, node))
         {
-            case RESEARCH_STAGE_INITIAL_RESEARCH:
-                ResearchNextDesign();
-                ResearchCalculateExpectedDate();
-                break;
-            case RESEARCH_STAGE_DESIGNING:
-                gameState.researchProgress = 0;
-                gameState.researchProgressStage = RESEARCH_STAGE_COMPLETING_DESIGN;
-                ResearchCalculateExpectedDate();
-                ResearchInvalidateRelatedWindows();
-                break;
-            case RESEARCH_STAGE_COMPLETING_DESIGN:
-                MarkResearchItemInvented(*gameState.researchNextItem);
-                ResearchFinishItem(*gameState.researchNextItem);
-                gameState.researchProgress = 0;
-                gameState.researchProgressStage = RESEARCH_STAGE_INITIAL_RESEARCH;
-                ResearchCalculateExpectedDate();
-                ResearchUpdateUncompletedTypes();
-                ResearchInvalidateRelatedWindows();
-                break;
-            case RESEARCH_STAGE_FINISHED_ALL:
-                gameState.researchFundingLevel = RESEARCH_FUNDING_NONE;
-                break;
+            target = std::max(node.progress, ResearchNodePartThreshold(node.partsPaid) - 1);
+            break;
         }
     }
+    node.progress = target;
+
+    if (node.progress >= kResearchNodeDuration)
+    {
+        const auto item = node.item;
+        tree.current = std::nullopt;
+        MarkResearchItemInvented(item);
+        ResearchFinishItem(item);
+        ResearchUpdateUncompletedTypes();
+        ResearchStartNextNode(gameState);
+        ResearchInvalidateRelatedWindows();
+    }
+
+    ResearchSyncLegacyFields(gameState);
+    ResearchCalculateExpectedDate();
 }
 
 /**
@@ -391,6 +479,7 @@ void ResearchResetCurrentItem()
     gameState.researchLastItem = std::nullopt;
     gameState.researchProgressStage = RESEARCH_STAGE_INITIAL_RESEARCH;
     gameState.researchProgress = 0;
+    gameState.researchTree = {};
 }
 
 /**

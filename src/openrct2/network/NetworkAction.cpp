@@ -212,6 +212,7 @@ namespace OpenRCT2::Network
             {
                 GameCommand::setCurrentLoan,
                 GameCommand::setResearchFunding,
+                GameCommand::setResearchNode,
                 GameCommand::startMarketingCampaign,
             },
         },

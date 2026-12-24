@@ -127,14 +127,8 @@ void FinancePayWages()
  **/
 void FinancePayResearch()
 {
-    const auto& gameState = getGameState();
-    if (getGameState().park.flags.has(ParkFlag::noMoney))
-    {
-        return;
-    }
-
-    const uint8_t level = gameState.researchFundingLevel;
-    FinancePayment(kResearchCosts[level] / 4, ExpenditureType::research);
+    // Research no longer has a running cost: each research tree node is paid for in parts as it progresses
+    // (see ResearchUpdate). The funding level is kept in the game state for compatibility only.
 }
 
 /**
@@ -273,10 +267,6 @@ void FinanceUpdateDailyProfit()
         {
             current_profit -= GetStaffWage(peep->assignedStaffType);
         }
-
-        // Research costs
-        uint8_t level = gameState.researchFundingLevel;
-        current_profit -= kResearchCosts[level];
 
         // Loan costs
         auto current_loan = park.bankLoan;

@@ -38,6 +38,7 @@
 #include "park/ParkSetNameAction.h"
 #include "park/ParkSetParameterAction.h"
 #include "park/ParkSetResearchFundingAction.h"
+#include "park/ResearchSetNodeAction.h"
 #include "peep/GuestSetFlagsAction.h"
 #include "peep/GuestSetNameAction.h"
 #include "peep/PeepPickupAction.h"
@@ -151,6 +152,7 @@ namespace OpenRCT2::GameActions
         REGISTER_ACTION(ParkSetNameAction);
         REGISTER_ACTION(ParkSetParameterAction);
         REGISTER_ACTION(ParkSetResearchFundingAction);
+        REGISTER_ACTION(ResearchSetNodeAction);
         REGISTER_ACTION(PeepPickupAction);
         REGISTER_ACTION(ParkEntrancePlaceAction);
         REGISTER_ACTION(PeepSpawnPlaceAction);

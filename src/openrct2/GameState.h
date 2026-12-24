@@ -15,6 +15,7 @@
 #include "core/Random.hpp"
 #include "entity/EntityRegistry.h"
 #include "interface/ZoomLevel.h"
+#include "management/ResearchTree.h"
 #include "ride/Ride.h"
 #include "ride/RideRatings.h"
 #include "scenario/ScenarioOptions.h"
@@ -86,6 +87,8 @@ namespace OpenRCT2
         std::vector<ResearchItem> researchItemsUninvented;
         std::vector<ResearchItem> researchItemsInvented;
         uint8_t researchUncompletedCategories;
+        ResearchTree researchTree;
+        bool researchAutoPick{ true };
 
         ScreenCoordsXY savedView;
         uint8_t savedViewRotation;

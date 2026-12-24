@@ -117,6 +117,9 @@ extern bool gSilentResearch;
 extern const StringId kResearchFundingLevelNames[4];
 
 void ResearchResetItems(OpenRCT2::GameState_t& gameState);
+
+// Builds or rebuilds the research tree when it does not match the invented / uninvented lists.
+void ResearchTreeEnsure(OpenRCT2::GameState_t& gameState);
 void ResearchUpdateUncompletedTypes();
 void ResearchUpdate();
 void ResearchResetCurrentItem();

@@ -113,6 +113,7 @@
     <ClInclude Include="actions\park\ParkSetNameAction.h" />
     <ClInclude Include="actions\park\ParkSetParameterAction.h" />
     <ClInclude Include="actions\park\ParkSetResearchFundingAction.h" />
+    <ClInclude Include="actions\park\ResearchSetNodeAction.h" />
     <ClInclude Include="actions\peep\GuestSetFlagsAction.h" />
     <ClInclude Include="actions\peep\GuestSetNameAction.h" />
     <ClInclude Include="actions\peep\PeepPickupAction.h" />
@@ -336,6 +337,7 @@
     <ClInclude Include="management\Marketing.h" />
     <ClInclude Include="management\NewsItem.h" />
     <ClInclude Include="management\Research.h" />
+    <ClInclude Include="management\ResearchTree.h" />
     <ClInclude Include="math\Trigonometry.hpp" />
     <ClInclude Include="network\DiscordService.h" />
     <ClInclude Include="network\Network.h" />
@@ -791,6 +793,7 @@
     <ClCompile Include="actions\park\ParkSetNameAction.cpp" />
     <ClCompile Include="actions\park\ParkSetParameterAction.cpp" />
     <ClCompile Include="actions\park\ParkSetResearchFundingAction.cpp" />
+    <ClCompile Include="actions\park\ResearchSetNodeAction.cpp" />
     <ClCompile Include="actions\peep\GuestSetFlagsAction.cpp" />
     <ClCompile Include="actions\peep\GuestSetNameAction.cpp" />
     <ClCompile Include="actions\peep\PeepPickupAction.cpp" />
@@ -981,6 +984,7 @@
     <ClCompile Include="management\Marketing.cpp" />
     <ClCompile Include="management\NewsItem.cpp" />
     <ClCompile Include="management\Research.cpp" />
+    <ClCompile Include="management\ResearchTree.cpp" />
     <ClCompile Include="network\DiscordService.cpp" />
     <ClCompile Include="network\NetworkAction.cpp" />
     <ClCompile Include="network\NetworkBase.cpp" />

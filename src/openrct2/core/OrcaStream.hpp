@@ -56,7 +56,8 @@ namespace OpenRCT2
             CompressionType compression{};
             uint64_t compressedSize{};
             std::array<uint8_t, 8> fnv1a{};
-            uint8_t padding[20]{};
+            uint32_t forkVersion{}; // zero in files written by OpenRCT2 itself
+            uint8_t padding[16]{};
         };
         static_assert(sizeof(Header) == 64, "Header should be 64 bytes");
 
@@ -221,6 +222,15 @@ namespace OpenRCT2
         void setCompressionLevel(int16_t compressionLevel)
         {
             _compressionLevel = compressionLevel;
+        }
+
+        // The size in bytes of a chunk of a file that is read, or 0 when there is none.
+        template<typename TChunk>
+        uint64_t getChunkLength(TChunk chunkId) const
+        {
+            const auto result = std::find_if(
+                _chunks.begin(), _chunks.end(), [id = EnumValue(chunkId)](const ChunkEntry& e) { return e.id == id; });
+            return result != _chunks.end() ? result->length : 0;
         }
 
         template<typename TChunk, typename TFunc>

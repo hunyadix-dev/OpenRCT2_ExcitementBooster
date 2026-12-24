@@ -376,10 +376,7 @@ namespace OpenRCT2::Ui::Windows
                 {
                     ft.Add<StringId>(STR_RESEARCH_UNKNOWN);
                 }
-                else if (gameState.researchProgressStage == RESEARCH_STAGE_DESIGNING)
-                {
-                    ft.Add<StringId>(gameState.researchNextItem->getCategoryName());
-                }
+                // The research tree: the player chose the item, so it is named from the start.
                 else if (gameState.researchNextItem->type == Research::EntryType::ride)
                 {
                     const auto& rtd = GetRideTypeDescriptor(gameState.researchNextItem->baseRideType);

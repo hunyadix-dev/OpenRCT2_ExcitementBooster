@@ -22,6 +22,7 @@
 #include "../actions/general/ScenarioSetSettingAction.h"
 #include "../actions/park/ParkSetDateAction.h"
 #include "../actions/park/ParkSetParameterAction.h"
+#include "../actions/park/ResearchSetNodeAction.h"
 #include "../actions/peep/StaffSetCostumeAction.h"
 #include "../actions/ride/RideFreezeRatingAction.h"
 #include "../actions/ride/RideSetPriceAction.h"
@@ -43,6 +44,7 @@
 #include "../localisation/StringIds.h"
 #include "../management/NewsItem.h"
 #include "../management/Research.h"
+#include "../management/ResearchTree.h"
 #include "../network/Network.h"
 #include "../object/ObjectList.h"
 #include "../object/ObjectManager.h"
@@ -86,6 +88,81 @@ static void ConsoleWriteAllCommands(InteractiveConsole& console);
 static void ConsoleCommandVariables(InteractiveConsole& console, const arguments_t& argv);
 static void ConsoleCommandWindows(InteractiveConsole& console, const arguments_t& argv);
 static void ConsoleCommandHelp(InteractiveConsole& console, const arguments_t& argv);
+
+static void ConsoleCommandResearchTree(InteractiveConsole& console, const arguments_t& argv)
+{
+    using OpenRCT2::GameActions::ResearchSetNodeAction;
+    auto& gameState = getGameState();
+    ResearchTreeEnsure(gameState);
+    const auto& tree = gameState.researchTree;
+
+    const auto runAction = [&console](ResearchSetNodeAction::Operation operation, uint16_t node, uint8_t value) {
+        auto action = ResearchSetNodeAction(operation, node, value);
+        const auto result = GameActions::Execute(&action, getGameState());
+        if (result.error != GameActions::Status::ok)
+            console.WriteLineError("Not allowed.");
+    };
+    const auto nodeArgument = [&](size_t i) -> std::optional<uint16_t> {
+        if (argv.size() <= i)
+            return std::nullopt;
+        const auto value = std::atoi(argv[i].c_str());
+        if (value < 0 || static_cast<size_t>(value) >= tree.nodes.size())
+            return std::nullopt;
+        return static_cast<uint16_t>(value);
+    };
+
+    const auto command = argv.empty() ? std::string("list") : argv[0];
+    if (command == "list")
+    {
+        static constexpr const char* kTabNames[] = { "transport", "coasters", "gentle", "thrill&water",
+                                                     "shops",     "scenery",  "perks" };
+        static constexpr const char* kStateNames[] = { "owned", "available", "researching", "locked" };
+        const auto isInvented = [&gameState](const ResearchItem& item) {
+            return std::find(gameState.researchItemsInvented.begin(), gameState.researchItemsInvented.end(), item)
+                != gameState.researchItemsInvented.end();
+        };
+        for (size_t i = 0; i < tree.nodes.size(); i++)
+        {
+            const auto& node = tree.nodes[i];
+            char name[128]{};
+            FormatStringLegacy(name, sizeof(name), node.item.getName(), nullptr);
+            const auto state = ResearchTreeGetState(tree, static_cast<uint16_t>(i), isInvented);
+            const auto queued = ResearchTreeQueuePosition(tree, static_cast<uint16_t>(i));
+            console.WriteFormatLine(
+                "%3zu %-12s t%u c%u p[%d,%d] %-11s %3u%% paid %u/4%s  %s", i, kTabNames[EnumValue(node.tab)], node.tier,
+                node.column, node.parents[0], node.parents[1], kStateNames[EnumValue(state)],
+                static_cast<unsigned>(static_cast<uint64_t>(node.progress) * 100 / kResearchNodeDuration), node.partsPaid,
+                queued ? (" q" + std::to_string(queued)).c_str() : "", name);
+        }
+        console.WriteFormatLine("auto-pick: %s", gameState.researchAutoPick ? "on" : "off");
+    }
+    else if (command == "select" || command == "queue" || command == "dequeue")
+    {
+        const auto node = nodeArgument(1);
+        if (!node)
+        {
+            console.WriteLineError("research_tree " + command + " <node>");
+            return;
+        }
+        const auto operation = command == "select"
+            ? ResearchSetNodeAction::Operation::select
+            : (command == "queue" ? ResearchSetNodeAction::Operation::enqueue : ResearchSetNodeAction::Operation::dequeue);
+        runAction(operation, *node, 0);
+    }
+    else if (command == "clear")
+    {
+        runAction(ResearchSetNodeAction::Operation::clearQueue, 0, 0);
+    }
+    else if (command == "autopick" && argv.size() > 1)
+    {
+        runAction(ResearchSetNodeAction::Operation::setAutoPick, 0, argv[1] == "1" || argv[1] == "on" ? 1 : 0);
+    }
+    else
+    {
+        console.WriteLineError(
+            "research_tree [list | select <node> | queue <node> | dequeue <node> | clear | autopick <on|off>]");
+    }
+}
 
 static bool InvalidArguments(bool* invalid, bool arguments);
 
@@ -1849,6 +1926,8 @@ static constexpr ConsoleCommand console_command_table[] = {
     { "terminate", ConsoleCommandTerminate, "Calls std::terminate(), for testing purposes only.", "terminate" },
     { "variables", ConsoleCommandVariables, "Lists all the variables that can be used with get and sometimes set.",
       "variables" },
+    { "research_tree", ConsoleCommandResearchTree, "Lists and chooses research tree nodes.",
+      "research_tree [list | select <node> | queue <node> | dequeue <node> | clear | autopick <on|off>]" },
     { "windows", ConsoleCommandWindows, "Lists all the windows that can be opened.", "windows" },
     { "replay_startrecord", ConsoleCommandReplayStartRecord, "Starts recording a new replay.",
       "replay_startrecord <name> [max_ticks]" },

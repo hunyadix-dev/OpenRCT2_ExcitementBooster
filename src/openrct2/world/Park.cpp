@@ -292,6 +292,8 @@ namespace OpenRCT2::Park
                                          ResearchCategory::water,         ResearchCategory::shop,
                                          ResearchCategory::sceneryGroup };
         gameState.researchFundingLevel = RESEARCH_FUNDING_NORMAL;
+        gameState.researchTree = {};
+        gameState.researchAutoPick = true;
 
         gameState.scenarioOptions.guestInitialCash = 50.00_GBP;
         gameState.scenarioOptions.guestInitialHappiness = CalculateGuestInitialHappiness(50);

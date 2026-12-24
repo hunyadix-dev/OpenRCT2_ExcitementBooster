@@ -1710,6 +1710,7 @@ const static EnumMap<GameCommand> ActionNameToType = {
     { "parksetname", GameCommand::setParkName },
     { "parksetparameter", GameCommand::setParkOpen },
     { "parksetresearchfunding", GameCommand::setResearchFunding },
+    { "researchsetnode", GameCommand::setResearchNode },
     { "pausetoggle", GameCommand::togglePause },
     { "peeppickup", GameCommand::pickupGuest },
     { "peepspawnplace", GameCommand::placePeepSpawn },

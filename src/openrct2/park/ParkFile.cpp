@@ -135,6 +135,45 @@ namespace OpenRCT2
             }
         }
 
+        // Files from before the fork had its own version: move its number out of the target version.
+        void SeparateForkVersion()
+        {
+            auto& header = _os->getHeader();
+            constexpr uint32_t kSharedMinVersion = 57;
+            if (header.forkVersion != 0 || header.minVersion != kSharedMinVersion || header.targetVersion <= kForkVersionBase)
+                return;
+
+            // OpenRCT2 raised the minimum version with version 64, but versions 62 and 63 exist in both.
+            if (header.targetVersion >= 64 || HasResearchTree())
+            {
+                header.forkVersion = header.targetVersion;
+                header.targetVersion = kForkVersionBase;
+            }
+        }
+
+        // Whether the research chunk goes on after the fields that OpenRCT2 writes.
+        bool HasResearchTree()
+        {
+            uint64_t length = 0;
+            _os->readWriteChunk(ParkFileChunkType::research, [&length](OrcaStream::ChunkStream& cs) {
+                const auto start = cs.getStream().GetPosition();
+                cs.ignore<uint8_t>();  // funding level
+                cs.ignore<uint8_t>();  // priorities
+                cs.ignore<uint8_t>();  // progress stage
+                cs.ignore<uint16_t>(); // progress
+                cs.ignore<uint8_t>();  // expected month
+                cs.ignore<uint8_t>();  // expected day
+                std::optional<ResearchItem> item;
+                ReadWriteResearchItem(cs, item);
+                ReadWriteResearchItem(cs, item);
+                std::vector<ResearchItem> items;
+                cs.readWriteVector(items, [&cs](ResearchItem& entry) { ReadWriteResearchItem(cs, entry); });
+                cs.readWriteVector(items, [&cs](ResearchItem& entry) { ReadWriteResearchItem(cs, entry); });
+                length = cs.getStream().GetPosition() - start;
+            });
+            return _os->getChunkLength(ParkFileChunkType::research) > length;
+        }
+
     public:
         bool IsSemiCompatibleVersion(uint32_t& minVersion, uint32_t& targetVersion)
         {
@@ -154,6 +193,7 @@ namespace OpenRCT2
         {
             _os = std::make_unique<OrcaStream>(stream, OrcaStream::Mode::reading);
             ThrowIfIncompatibleVersion();
+            SeparateForkVersion();
 
             RequiredObjects = {};
             if (!skipObjectCheck)
@@ -205,6 +245,7 @@ namespace OpenRCT2
             header.magic = kParkFileMagic;
             header.targetVersion = kParkFileCurrentVersion;
             header.minVersion = kParkFileMinVersion;
+            header.forkVersion = kForkVersionCurrent;
 
             ReadWriteAuthoringChunk(os);
             ReadWriteObjectsChunk(os);
@@ -1158,7 +1199,8 @@ namespace OpenRCT2
 
         void ReadWriteResearchChunk(GameState_t& gameState, OrcaStream& os)
         {
-            os.readWriteChunk(ParkFileChunkType::research, [&gameState](OrcaStream::ChunkStream& cs) {
+            const auto version = os.getHeader().forkVersion;
+            os.readWriteChunk(ParkFileChunkType::research, [&gameState, version](OrcaStream::ChunkStream& cs) {
                 // Research status
                 cs.readWrite(gameState.researchFundingLevel);
                 cs.readWrite(gameState.researchPriorities.holder);
@@ -1174,7 +1216,60 @@ namespace OpenRCT2
                     gameState.researchItemsUninvented, [&cs](ResearchItem& item) { ReadWriteResearchItem(cs, item); });
                 cs.readWriteVector(
                     gameState.researchItemsInvented, [&cs](ResearchItem& item) { ReadWriteResearchItem(cs, item); });
+
+                // Research tree: older files have none, and get one generated from the lists when research runs.
+                if (version >= kResearchTreeVersion)
+                {
+                    ReadWriteResearchTree(cs, gameState.researchTree);
+                    cs.readWrite(gameState.researchAutoPick);
+                }
+                else if (cs.getMode() == OrcaStream::Mode::reading)
+                {
+                    gameState.researchTree = {};
+                    gameState.researchAutoPick = true;
+                }
             });
+        }
+
+        static void ReadWriteResearchTree(OrcaStream::ChunkStream& cs, ResearchTree& tree)
+        {
+            cs.readWriteVector(tree.nodes, [&cs](ResearchNode& node) {
+                ReadWriteResearchItem(cs, node.item);
+                cs.readWrite(node.tab);
+                cs.readWrite(node.tier);
+                cs.readWrite(node.column);
+                cs.readWrite(node.parents[0]);
+                cs.readWrite(node.parents[1]);
+                cs.readWrite(node.progress);
+                cs.readWrite(node.partsPaid);
+            });
+
+            uint16_t current = tree.current.value_or(0xFFFF);
+            cs.readWrite(current);
+            if (cs.getMode() == OrcaStream::Mode::reading)
+                tree.current = current == 0xFFFF ? std::nullopt : std::optional<uint16_t>(current);
+
+            cs.readWriteVector(tree.queue, [&cs](uint16_t& index) { cs.readWrite(index); });
+            cs.readWrite(tree.authored);
+
+            if (cs.getMode() == OrcaStream::Mode::reading)
+            {
+                // Drop references a damaged file could carry.
+                const auto count = tree.nodes.size();
+                for (auto& node : tree.nodes)
+                {
+                    for (auto& parent : node.parents)
+                    {
+                        if (parent >= static_cast<int16_t>(count))
+                            parent = kResearchNodeNone;
+                    }
+                }
+                if (tree.current && *tree.current >= count)
+                    tree.current = std::nullopt;
+                std::erase_if(tree.queue, [count](uint16_t index) { return index >= count; });
+                if (tree.queue.size() > kResearchQueueMax)
+                    tree.queue.resize(kResearchQueueMax);
+            }
         }
 
         static void ReadWriteResearchItem(OrcaStream::ChunkStream& cs, std::optional<ResearchItem>& item)
