@@ -14,6 +14,8 @@
 #include "../object/ObjectTypes.h"
 #include "../ride/RideTypes.h"
 
+#include <functional>
+
 struct ScenerySelection;
 
 namespace OpenRCT2
@@ -118,8 +120,27 @@ extern const StringId kResearchFundingLevelNames[4];
 
 void ResearchResetItems(OpenRCT2::GameState_t& gameState);
 
+struct ResearchTree;
+struct ResearchNode;
+
+// A game date (day of the month from 0, month from 0 = March), as the research window shows it.
+struct ResearchDate
+{
+    uint8_t day;
+    uint8_t month;
+};
+
+// When a node will have reached a progress value, researching at the constant rate from today.
+ResearchDate ResearchDateAtProgress(const ResearchNode& node, uint32_t progress);
+
 // Builds or rebuilds the research tree when it does not match the invented / uninvented lists.
 void ResearchTreeEnsure(OpenRCT2::GameState_t& gameState);
+
+// The research tree for display: the game's own, or, before the game tick has rebuilt it, the tree it will build.
+// Never changes the game state, so it is safe to call from the UI.
+const ResearchTree& ResearchTreeView(const OpenRCT2::GameState_t& gameState);
+std::function<bool(const ResearchItem&)> ResearchTreeInventedLookup(const OpenRCT2::GameState_t& gameState);
+
 void ResearchUpdateUncompletedTypes();
 void ResearchUpdate();
 void ResearchResetCurrentItem();

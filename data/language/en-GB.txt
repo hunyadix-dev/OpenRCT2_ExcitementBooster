@@ -3882,3 +3882,53 @@ STR_7096    :Default group for new players:
 STR_7097    :Open the research window to research more rides and scenery, set priorities and set funding.
 STR_7098    :Set priorities for research & development
 STR_7099    :Set funding for research & development
+STR_7940    :Research tree
+STR_7941    :Transport
+STR_7942    :Coasters
+STR_7943    :Gentle
+STR_7944    :Thrill & Water
+STR_7945    :Shops
+STR_7946    :Scenery
+STR_7947    :Perks
+STR_7948    :Transport rides
+STR_7949    :Roller coasters
+STR_7950    :Gentle rides
+STR_7951    :Thrill and water rides
+STR_7952    :Shops and stalls
+STR_7953    :Scenery and theming
+STR_7954    :Perks and upgrades
+STR_7955    :{GREY}Tier {COMMA16}
+STR_7956    :{YELLOW}Start
+STR_7957    :{YELLOW}{CURRENCY}
+STR_7958    :Research
+STR_7959    :Queue
+STR_7960    :Unqueue
+STR_7961    :Research this now: it starts straight away, and the price is paid in four parts as it progresses
+STR_7962    :Research this after the items before it in the queue
+STR_7963    :{GREY}{STRINGID} - tier {COMMA16}
+STR_7964    :Price: {BLACK}{CURRENCY}
+STR_7965    :Requires:
+STR_7966    :Requires: {BLACK}nothing
+STR_7967    :{BLACK}Researched
+STR_7968    :{BLACK}Available to research
+STR_7969    :{BLACK}Locked: research what it requires first
+STR_7970    :{BLACK}Being researched
+STR_7971    :{BLACK}In the queue at position {COMMA16}
+STR_7972    :Now: {BLACK}{STRINGID}
+STR_7973    :Now: {BLACK}nothing
+STR_7974    :{GREY}Next payment: {BLACK}{CURRENCY}{GREY} on {STRINGID} {STRINGID}
+STR_7975    :{RED}Waiting for {CURRENCY} to continue
+STR_7976    :Queue: {BLACK}{COMMA16} of 64
+STR_7977    :{COMMA16}. {STRINGID}
+STR_7978    :{GREY}... and {COMMA16} more
+STR_7979    :Perks and upgrades are coming in a later update.
+STR_7980    :Nothing to research in this category.
+STR_7981    :Click a picture to see what it costs and what it requires.
+STR_7982    :Auto-pick
+STR_7983    :Pick the next research automatically
+STR_7984    :When nothing is being researched or queued, start the cheapest available item in the ticked categories
+STR_7985    :Auto-pick from
+STR_7986    :Auto-pick
+STR_7987    :{GREY}Unlocks: {STRING}
+STR_7988    :{GREY}{STRINGID}
+STR_7989    :{GREY}Fully paid - done on {STRINGID} {STRINGID}

@@ -296,6 +296,34 @@ TEST(ResearchTreeTest, AutoPickTakesTheShallowestNodeInAnAllowedTab)
     EXPECT_FALSE(nothing.has_value());
 }
 
+TEST(ResearchTreeTest, PruningTheQueueDropsEverythingQueuedUnderARemovedNode)
+{
+    // A chain: root (owned) -> a -> b -> c, plus d, which needs only the root.
+    ResearchTree tree;
+    tree.nodes.resize(5);
+    for (uint16_t i = 0; i < 5; i++)
+        tree.nodes[i].item = RideItem(static_cast<uint16_t>(100 + i), static_cast<uint8_t>(1 + i), ResearchCategory::gentle);
+    tree.nodes[1].parents[0] = 0;
+    tree.nodes[2].parents[0] = 1;
+    tree.nodes[3].parents[0] = 2;
+    tree.nodes[4].parents[0] = 0;
+    const auto isInvented = InventedFrom({ tree.nodes[0].item });
+
+    tree.queue = { 1, 2, 4, 3 };
+    ResearchTreePruneQueue(tree, isInvented);
+    EXPECT_EQ(tree.queue, (std::vector<uint16_t>{ 1, 2, 4, 3 })); // all reachable: nothing changes
+
+    std::erase(tree.queue, uint16_t{ 1 }); // unqueue a mid step
+    ResearchTreePruneQueue(tree, isInvented);
+    EXPECT_EQ(tree.queue, (std::vector<uint16_t>{ 4 }));
+
+    // A node being researched counts as reached, so what is queued under it stays.
+    tree.current = 1;
+    tree.queue = { 2, 3 };
+    ResearchTreePruneQueue(tree, isInvented);
+    EXPECT_EQ(tree.queue, (std::vector<uint16_t>{ 2, 3 }));
+}
+
 TEST(ResearchTreeTest, QueuePositionIsOneBased)
 {
     ResearchTree tree;

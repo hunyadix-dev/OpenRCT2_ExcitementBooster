@@ -118,6 +118,10 @@ bool ResearchTreeIsAvailable(const ResearchTree& tree, uint16_t index, const Res
 // Position in the queue, 1-based, or 0 when the node is not queued.
 size_t ResearchTreeQueuePosition(const ResearchTree& tree, uint16_t index);
 
+// Drops queued nodes that can no longer be reached: a node stays only while each of its parents is owned, being
+// researched, or queued before it. Removing a node from the queue so takes everything queued under it along.
+void ResearchTreePruneQueue(ResearchTree& tree, const ResearchIsInventedFunc& isInvented);
+
 // The node auto-pick would start: the shallowest available node in an allowed tab, in tree (scenario) order.
 std::optional<uint16_t> ResearchTreeAutoPick(
     const ResearchTree& tree, const ResearchIsInventedFunc& isInvented, const std::function<bool(ResearchTab)>& tabAllowed);

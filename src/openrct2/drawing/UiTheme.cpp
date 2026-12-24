@@ -121,6 +121,25 @@ namespace OpenRCT2::Drawing::UiTheme
         }
     }
 
+    ContentPalette contentPalette()
+    {
+        if (style() == UiStyle::paper)
+            return { kCream, kVellum, kShade, kDust, kGilt, static_cast<PaletteIndex>(40), static_cast<PaletteIndex>(55),
+                     kInk,   kSaddle, kStone };
+        return { Ivory::kCanvas, Ivory::kStripe, Ivory::kHairline, Ivory::kBorder, Ivory::kAccent, Ivory::kAccentDeep,
+                 Ivory::kSelect, kInk,           Ivory::kInkSoft,  Ivory::kMuted };
+    }
+
+    ScopedExactFills::ScopedExactFills()
+    {
+        _bypassRemap++;
+    }
+
+    ScopedExactFills::~ScopedExactFills()
+    {
+        _bypassRemap--;
+    }
+
     Colour spriteTint()
     {
         // Sprites take a colour's remap ramp: darkBrown is the sepia ramp, tan the antique gold one (36-45).

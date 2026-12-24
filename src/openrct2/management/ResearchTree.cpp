@@ -304,6 +304,29 @@ size_t ResearchTreeQueuePosition(const ResearchTree& tree, uint16_t index)
     return it == tree.queue.end() ? 0 : static_cast<size_t>(it - tree.queue.begin()) + 1;
 }
 
+void ResearchTreePruneQueue(ResearchTree& tree, const ResearchIsInventedFunc& isInvented)
+{
+    std::vector<uint16_t> kept;
+    const auto isReached = [&](uint16_t index) {
+        return isInvented(tree.nodes[index].item) || tree.current == index
+            || std::find(kept.begin(), kept.end(), index) != kept.end();
+    };
+    for (auto index : tree.queue)
+    {
+        if (index >= tree.nodes.size() || isInvented(tree.nodes[index].item) || tree.current == index)
+            continue;
+        bool reachable = true;
+        for (auto parent : tree.nodes[index].parents)
+        {
+            if (parent != kResearchNodeNone && !isReached(static_cast<uint16_t>(parent)))
+                reachable = false;
+        }
+        if (reachable)
+            kept.push_back(index);
+    }
+    tree.queue = std::move(kept);
+}
+
 std::optional<uint16_t> ResearchTreeAutoPick(
     const ResearchTree& tree, const ResearchIsInventedFunc& isInvented, const std::function<bool(ResearchTab)>& tabAllowed)
 {

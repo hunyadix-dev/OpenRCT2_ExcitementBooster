@@ -135,4 +135,32 @@ namespace OpenRCT2::Drawing::UiTheme
 
     // Scrollbar trough.
     void drawTrough(RenderTarget& rt, const ScreenRect& rect);
+
+    // Colours for content a window paints itself (such as the research tree's lanes and cards), in the selected
+    // style's tones. The classic look has no light surfaces of its own, so it shares Gilded Ivory's.
+    struct ContentPalette
+    {
+        PaletteIndex canvas;     // the surface
+        PaletteIndex stripe;     // alternate bands
+        PaletteIndex hairline;   // quiet outlines and rules
+        PaletteIndex border;     // stronger outlines
+        PaletteIndex accent;     // gold
+        PaletteIndex accentDeep; // gold outline
+        PaletteIndex select;     // selection highlight
+        PaletteIndex ink;        // text and strong lines
+        PaletteIndex inkSoft;    // secondary text
+        PaletteIndex muted;      // disabled
+    };
+    ContentPalette contentPalette();
+
+    // Fills made in this scope keep their exact palette index, even in a window whose own colours are being
+    // translated to the style's tones (where a content colour can share a ramp with the window's colours).
+    class ScopedExactFills
+    {
+    public:
+        ScopedExactFills();
+        ~ScopedExactFills();
+        ScopedExactFills(const ScopedExactFills&) = delete;
+        ScopedExactFills& operator=(const ScopedExactFills&) = delete;
+    };
 } // namespace OpenRCT2::Drawing::UiTheme

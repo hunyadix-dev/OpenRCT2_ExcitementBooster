@@ -128,7 +128,9 @@ namespace OpenRCT2::GameActions
                 tree.queue.push_back(_node);
                 break;
             case Operation::dequeue:
+                // Everything queued under the node goes with it.
                 std::erase(tree.queue, _node);
+                ResearchTreePruneQueue(tree, [&gameState](const ResearchItem& item) { return IsInvented(gameState, item); });
                 break;
             case Operation::clearQueue:
                 tree.queue.clear();
