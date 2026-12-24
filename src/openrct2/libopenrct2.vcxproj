@@ -273,6 +273,7 @@
     <ClInclude Include="drawing\PaletteMap.h" />
     <ClInclude Include="drawing\PaletteType.h" />
     <ClInclude Include="drawing\PickupPeep.h" />
+    <ClInclude Include="drawing\UiTheme.h" />
     <ClInclude Include="drawing\Rectangle.h" />
     <ClInclude Include="drawing\RenderTarget.h" />
     <ClInclude Include="drawing\ScrollingText.h" />
@@ -927,6 +928,7 @@
     <ClCompile Include="drawing\Palette.cpp" />
     <ClCompile Include="drawing\PaletteMap.cpp" />
     <ClCompile Include="drawing\PickupPeep.cpp" />
+    <ClCompile Include="drawing\UiTheme.cpp" />
     <ClCompile Include="drawing\Rectangle.cpp" />
     <ClCompile Include="drawing\RenderTarget.cpp" />
     <ClCompile Include="drawing\ScrollingText.cpp" />

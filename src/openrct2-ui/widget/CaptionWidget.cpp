@@ -14,6 +14,7 @@
 #include <openrct2/drawing/FilterPaletteIds.h>
 #include <openrct2/drawing/Rectangle.h>
 #include <openrct2/drawing/Text.h>
+#include <openrct2/drawing/UiTheme.h>
 #include <openrct2/localisation/StringIds.h>
 
 using namespace OpenRCT2::Drawing;
@@ -32,12 +33,23 @@ namespace OpenRCT2::Ui::Widgets
         if (w.flags.has(WindowFlag::higherContrastOnPress))
             brightness = Rectangle::FillBrightness::dark;
 
-        Rectangle::fillInset(
-            rt, { topLeft, bottomRight }, colour, Rectangle::BorderStyle::inset, brightness,
-            Rectangle::FillMode::dontLightenWhenInset);
+        if (UiTheme::isActive())
+        {
+            UiTheme::drawTitleBand(rt, { topLeft, bottomRight }, w.windowPos);
+        }
+        else
+        {
+            Rectangle::fillInset(
+                rt, { topLeft, bottomRight }, colour, Rectangle::BorderStyle::inset, brightness,
+                Rectangle::FillMode::dontLightenWhenInset);
+        }
 
         // Black caption bars look slightly green, this fixes that
-        if (colour.colour == Drawing::Colour::black)
+        if (UiTheme::isActive())
+        {
+            // The leather band is already dark enough for outlined text.
+        }
+        else if (colour.colour == Drawing::Colour::black)
             Rectangle::fill(
                 rt, { { topLeft + ScreenCoordsXY{ 1, 1 } }, { bottomRight - ScreenCoordsXY{ 1, 1 } } },
                 getColourMap(colour.colour).dark);
@@ -76,8 +88,9 @@ namespace OpenRCT2::Ui::Widgets
             ft.Add<const utf8*>(widget.string);
         }
 
-        drawTextEllipsised(
-            rt, topLeft, width, formatString, ft,
-            { ColourWithFlags{ Drawing::Colour::white }.withFlag(ColourFlag::withOutline, true), TextAlignment::centre });
+        const auto captionColour = UiTheme::isActive()
+            ? UiTheme::captionTextColour()
+            : ColourWithFlags{ Drawing::Colour::white }.withFlag(ColourFlag::withOutline, true);
+        drawTextEllipsised(rt, topLeft, width, formatString, ft, { captionColour, TextAlignment::centre });
     }
 } // namespace OpenRCT2::Ui::Widgets

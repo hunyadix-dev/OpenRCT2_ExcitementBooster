@@ -19,6 +19,7 @@
 #include <openrct2/drawing/Rectangle.h>
 #include <openrct2/drawing/RenderTarget.h>
 #include <openrct2/drawing/Text.h>
+#include <openrct2/drawing/UiTheme.h>
 #include <openrct2/entity/Guest.h>
 #include <openrct2/entity/Staff.h>
 #include <openrct2/management/NewsItem.h>
@@ -63,12 +64,11 @@ namespace OpenRCT2::Ui::Windows
 
             // Current news item
             const auto& middleOutsetWidget = widgets[WIDX_PANEL_OUTSET];
-            Rectangle::fillInset(
+            UiTheme::drawInfoPanel(
                 rt,
-
-                { windowPos + ScreenCoordsXY{ middleOutsetWidget.left + 1, middleOutsetWidget.top + 1 },
-                  windowPos + ScreenCoordsXY{ middleOutsetWidget.right - 1, middleOutsetWidget.bottom - 1 } },
-                colours[2], Rectangle::BorderStyle::inset, Rectangle::FillBrightness::light, Rectangle::FillMode::none);
+                { windowPos + ScreenCoordsXY{ middleOutsetWidget.left, middleOutsetWidget.top },
+                  windowPos + ScreenCoordsXY{ middleOutsetWidget.right, middleOutsetWidget.bottom } },
+                windowPos, colours[2]);
 
             // Text
             auto screenCoords = windowPos + ScreenCoordsXY{ middleOutsetWidget.midX(), middleOutsetWidget.top + 11 };

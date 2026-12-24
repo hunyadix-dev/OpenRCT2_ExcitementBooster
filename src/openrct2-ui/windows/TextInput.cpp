@@ -20,6 +20,7 @@
 #include <openrct2/drawing/Rectangle.h>
 #include <openrct2/drawing/RenderTarget.h>
 #include <openrct2/drawing/Text.h>
+#include <openrct2/drawing/UiTheme.h>
 #include <openrct2/localisation/Formatting.h>
 #include <openrct2/ui/WindowManager.h>
 
@@ -271,9 +272,12 @@ namespace OpenRCT2::Ui::Windows
                     {
                         auto colour = getColourMap(colours[1].colour).midLight;
                         // TODO: palette index addition
+                        auto caretColour = static_cast<PaletteIndex>(EnumValue(colour) + 5);
+                        // The light caret would vanish on a light text box.
+                        if (UiTheme::isActive())
+                            caretColour = UiTheme::caretColour();
                         Rectangle::fill(
-                            rt, { { cursorX, screenCoords.y + 9 }, { cursorX + textWidth, screenCoords.y + 9 } },
-                            static_cast<PaletteIndex>(EnumValue(colour) + 5));
+                            rt, { { cursorX, screenCoords.y + 9 }, { cursorX + textWidth, screenCoords.y + 9 } }, caretColour);
                     }
 
                     cur_drawn++;

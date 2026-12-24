@@ -14,6 +14,7 @@
 #include "IDrawingContext.h"
 #include "IDrawingEngine.h"
 #include "RenderTarget.h"
+#include "UiTheme.h"
 
 #include <cmath>
 
@@ -180,7 +181,7 @@ namespace OpenRCT2::Drawing
         if (drawingEngine != nullptr)
         {
             IDrawingContext* dc = drawingEngine->GetDrawingContext();
-            dc->DrawLine(rt, colour, line);
+            dc->DrawLine(rt, UiTheme::remapFill(colour), line);
         }
     }
 

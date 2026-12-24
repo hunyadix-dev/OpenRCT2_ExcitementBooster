@@ -18,6 +18,7 @@
 #include "../drawing/Drawing.Screen.h"
 #include "../drawing/Drawing.String.h"
 #include "../drawing/RenderTarget.h"
+#include "../drawing/UiTheme.h"
 #include "../entity/EntityRegistry.h"
 #include "../ride/RideAudio.h"
 #include "../scenes/SceneManager.h"
@@ -570,6 +571,27 @@ static constexpr float kWindowScrollLocations[][2] = {
         }
     }
 
+    // Framed windows (regular windows and prompts), dropdown menus and the panels along the bottom are drawn on parchment.
+    // The floating top toolbar, title menu and tooltips keep their own look.
+    static bool usesPaperStyle(const WindowBase& w)
+    {
+        if (!Drawing::UiTheme::isEnabled())
+            return false;
+        switch (w.classification)
+        {
+            case WindowClass::parkInfoPanel:
+            case WindowClass::dateInfoPanel:
+            case WindowClass::newsTicker:
+            case WindowClass::gameStatusBar:
+            case WindowClass::editorStepController:
+            case WindowClass::dropdown:
+                return true;
+            default:
+                break;
+        }
+        return !w.widgets.empty() && w.widgets[0].type == WidgetType::frame;
+    }
+
     static void WindowDrawSingle(
         Drawing::RenderTarget& rt, WindowBase& w, int32_t left, int32_t top, int32_t right, int32_t bottom)
     {
@@ -629,6 +651,8 @@ static constexpr float kWindowScrollLocations[][2] = {
         Drawing::gCurrentWindowColours[1] = w.colours[1].colour;
         Drawing::gCurrentWindowColours[2] = w.colours[2].colour;
 
+        const Drawing::Colour windowColours[3] = { w.colours[0].colour, w.colours[1].colour, w.colours[2].colour };
+        Drawing::UiTheme::ScopedActive paper(usesPaperStyle(w), windowColours);
         w.onDraw(copy);
     }
 

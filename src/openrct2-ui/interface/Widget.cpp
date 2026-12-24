@@ -25,6 +25,7 @@
 #include <openrct2/drawing/Rectangle.h>
 #include <openrct2/drawing/RenderTarget.h>
 #include <openrct2/drawing/Text.h>
+#include <openrct2/drawing/UiTheme.h>
 #include <openrct2/interface/ColourWithFlags.h>
 #include <openrct2/localisation/Formatter.h>
 #include <openrct2/localisation/Language.h>
@@ -156,14 +157,17 @@ namespace OpenRCT2::Ui
         auto colour = w.colours[widget.colour];
 
         // Draw the frame
-        Rectangle::fillInset(rt, { leftTop, { r, b } }, colour, Rectangle::BorderStyle::outset, brightness);
+        if (UiTheme::isActive())
+            UiTheme::drawPage(rt, { leftTop, { r, b } }, w.windowPos);
+        else
+            Rectangle::fillInset(rt, { leftTop, { r, b } }, colour, Rectangle::BorderStyle::outset, brightness);
 
         if (!w.canBeResized())
             return;
 
         // Draw the resize sprite at the bottom right corner
         leftTop = w.windowPos + ScreenCoordsXY{ widget.right - 18, widget.bottom - 18 };
-        GfxDrawSprite(rt, ImageId(SPR_RESIZE, colour.colour), leftTop);
+        GfxDrawSprite(rt, ImageId(SPR_RESIZE, UiTheme::isActive() ? UiTheme::spriteTint() : colour.colour), leftTop);
     }
 
     /**
@@ -183,14 +187,17 @@ namespace OpenRCT2::Ui
         auto colour = w.colours[widget.colour];
 
         // Draw the panel
-        Rectangle::fillInset(rt, { leftTop, { r, b } }, colour);
+        if (UiTheme::isActive())
+            UiTheme::drawPanel(rt, { leftTop, { r, b } }, w.windowPos);
+        else
+            Rectangle::fillInset(rt, { leftTop, { r, b } }, colour);
 
         if (!w.canBeResized())
             return;
 
         // Draw the resize sprite at the bottom right corner
         leftTop = w.windowPos + ScreenCoordsXY{ widget.right - 18, widget.bottom - 18 };
-        GfxDrawSprite(rt, ImageId(SPR_RESIZE, colour.colour), leftTop);
+        GfxDrawSprite(rt, ImageId(SPR_RESIZE, UiTheme::isActive() ? UiTheme::spriteTint() : colour.colour), leftTop);
     }
 
     /**
@@ -211,6 +218,14 @@ namespace OpenRCT2::Ui
                                                                                            : Rectangle::BorderStyle::outset;
 
         auto colour = w.colours[widget.colour];
+
+        if (UiTheme::isActive())
+        {
+            const bool pressed = borderStyle == Rectangle::BorderStyle::inset;
+            UiTheme::drawBox(rt, rect, pressed ? UiTheme::Bevel::pressed : UiTheme::Bevel::raised);
+            WidgetDrawImage(rt, w, widgetIndex);
+            return;
+        }
 
         // Draw the border with fill
         Rectangle::fillInset(rt, rect, colour, borderStyle);
@@ -289,7 +304,11 @@ namespace OpenRCT2::Ui
         auto colour = w.colours[widget.colour];
 
         // Check if the button is pressed down
-        if (widgetIsPressed(w, widgetIndex) || isToolActive(w, widgetIndex))
+        if ((widgetIsPressed(w, widgetIndex) || isToolActive(w, widgetIndex)) && UiTheme::isActive())
+        {
+            UiTheme::drawBox(rt, rect, UiTheme::Bevel::pressed);
+        }
+        else if (widgetIsPressed(w, widgetIndex) || isToolActive(w, widgetIndex))
         {
             // Draw the border with fill
             Rectangle::fillInset(rt, rect, colour, Rectangle::BorderStyle::inset);
@@ -317,7 +336,13 @@ namespace OpenRCT2::Ui
         // Border
         auto borderStyle = widgetIsPressed(w, widgetIndex) || isToolActive(w, widgetIndex) ? Rectangle::BorderStyle::inset
                                                                                            : Rectangle::BorderStyle::outset;
-        Rectangle::fillInset(rt, rect, colour, borderStyle);
+        if (UiTheme::isActive())
+        {
+            const bool pressed = borderStyle == Rectangle::BorderStyle::inset;
+            UiTheme::drawBox(rt, rect, pressed ? UiTheme::Bevel::pressed : UiTheme::Bevel::raised);
+        }
+        else
+            Rectangle::fillInset(rt, rect, colour, borderStyle);
 
         // Button caption
         if (widget.type != WidgetType::tableHeader)
@@ -446,9 +471,12 @@ namespace OpenRCT2::Ui
 
         auto colour = w.colours[widget.colour];
 
-        Rectangle::fillInset(
-            rt, rect, colour, Rectangle::BorderStyle::inset, Rectangle::FillBrightness::light,
-            Rectangle::FillMode::dontLightenWhenInset);
+        if (UiTheme::isActive())
+            UiTheme::drawBox(rt, rect, UiTheme::Bevel::sunken);
+        else
+            Rectangle::fillInset(
+                rt, rect, colour, Rectangle::BorderStyle::inset, Rectangle::FillBrightness::light,
+                Rectangle::FillMode::dontLightenWhenInset);
         WidgetText(rt, w, widgetIndex);
     }
 
@@ -491,6 +519,16 @@ namespace OpenRCT2::Ui
         const auto b = w.windowPos.y + widget.bottom;
 
         auto colour = w.colours[widget.colour].colour;
+
+        if (UiTheme::isActive())
+        {
+            UiTheme::drawRuleH(rt, l, l + 4, t);
+            UiTheme::drawRuleH(rt, textRight, r - 1, t);
+            UiTheme::drawRuleH(rt, l, r - 1, b - 1);
+            UiTheme::drawRuleV(rt, l, t, b - 1);
+            UiTheme::drawRuleV(rt, r - 1, t, b - 1);
+            return;
+        }
 
         // Border left of text
         Rectangle::fill(rt, { { l, t }, { l + 4, t } }, getColourMap(colour).midDark);
@@ -537,7 +575,15 @@ namespace OpenRCT2::Ui
         auto colour = w.colours[widget.colour];
 
         // Draw the button
-        Rectangle::fillInset(rt, { topLeft, bottomRight }, colour, borderStyle, brightness);
+        if (UiTheme::isActive())
+        {
+            UiTheme::drawTitleButton(rt, { topLeft, bottomRight }, borderStyle == Rectangle::BorderStyle::inset);
+            colour = UiTheme::titleButtonTextColour();
+        }
+        else
+        {
+            Rectangle::fillInset(rt, { topLeft, bottomRight }, colour, borderStyle, brightness);
+        }
 
         if (widget.string == nullptr)
             return;
@@ -569,9 +615,12 @@ namespace OpenRCT2::Ui
         auto colour = w.colours[widget.colour];
 
         // Draw the border
-        Rectangle::fillInset(
-            rt, { topLeft, bottomRight }, colour, Rectangle::BorderStyle::inset, Rectangle::FillBrightness::light,
-            Rectangle::FillMode::dontLightenWhenInset);
+        if (UiTheme::isActive())
+            UiTheme::drawBox(rt, { topLeft, bottomRight }, UiTheme::Bevel::sunken);
+        else
+            Rectangle::fillInset(
+                rt, { topLeft, bottomRight }, colour, Rectangle::BorderStyle::inset, Rectangle::FillBrightness::light,
+                Rectangle::FillMode::dontLightenWhenInset);
 
         // Inflate by -1
         topLeft.x++;
@@ -635,6 +684,28 @@ namespace OpenRCT2::Ui
     static void WidgetHScrollbarDraw(
         RenderTarget& rt, const ScrollArea& scroll, int32_t l, int32_t t, int32_t r, int32_t b, ColourWithFlags colour)
     {
+        if (UiTheme::isActive())
+        {
+            using UiTheme::Bevel;
+            UiTheme::drawTrough(rt, { { l + kScrollBarWidth, t }, { r - kScrollBarWidth, b } });
+            UiTheme::drawBox(
+                rt, { { l, t }, { l + (kScrollBarWidth - 1), b } },
+                scroll.flags.has(ScrollFlag::hScrollbarLeftPressed) ? Bevel::pressed : Bevel::raised);
+            drawText(rt, { l + 1, t }, kBlackLeftArrowString);
+
+            int16_t left = std::max(l + kScrollBarWidth, l + scroll.hThumbLeft - 1);
+            int16_t right = std::min(r - kScrollBarWidth, l + scroll.hThumbRight - 1);
+            UiTheme::drawBox(
+                rt, { { left, t }, { right, b } },
+                scroll.flags.has(ScrollFlag::hScrollbarThumbPressed) ? Bevel::pressed : Bevel::raised);
+
+            UiTheme::drawBox(
+                rt, { { r - (kScrollBarWidth - 1), t }, { r, b } },
+                scroll.flags.has(ScrollFlag::hScrollbarRightPressed) ? Bevel::pressed : Bevel::raised);
+            drawText(rt, { r - 6, t }, kBlackRightArrowString);
+            return;
+        }
+
         colour.flags.set(ColourFlag::translucent, false);
 
         // Trough
@@ -682,6 +753,28 @@ namespace OpenRCT2::Ui
     static void WidgetVScrollbarDraw(
         RenderTarget& rt, const ScrollArea& scroll, int32_t l, int32_t t, int32_t r, int32_t b, ColourWithFlags colour)
     {
+        if (UiTheme::isActive())
+        {
+            using UiTheme::Bevel;
+            UiTheme::drawTrough(rt, { { l, t + kScrollBarWidth }, { r, b - kScrollBarWidth } });
+            UiTheme::drawBox(
+                rt, { { l, t }, { r, t + (kScrollBarWidth - 1) } },
+                scroll.flags.has(ScrollFlag::vScrollbarUpPressed) ? Bevel::pressed : Bevel::raised);
+            drawText(rt, { l + 1, t - 1 }, kBlackUpArrowString);
+
+            UiTheme::drawBox(
+                rt,
+                { { l, std::max(t + kScrollBarWidth, t + scroll.vThumbTop - 1) },
+                  { r, std::min(b - kScrollBarWidth, t + scroll.vThumbBottom - 1) } },
+                scroll.flags.has(ScrollFlag::vScrollbarThumbPressed) ? Bevel::pressed : Bevel::raised);
+
+            UiTheme::drawBox(
+                rt, { { l, b - (kScrollBarWidth - 1) }, { r, b } },
+                scroll.flags.has(ScrollFlag::vScrollbarDownPressed) ? Bevel::pressed : Bevel::raised);
+            drawText(rt, { l + 1, b - (kScrollBarWidth - 1) }, kBlackDownArrowString);
+            return;
+        }
+
         colour.flags.set(ColourFlag::translucent, false);
 
         // Trough
@@ -744,7 +837,8 @@ namespace OpenRCT2::Ui
                 image = image.WithIndexOffset(1);
         }
 
-        const auto colour = w.colours[widget.colour].colour;
+        // On parchment, sprites that take the window colour are tinted sepia so tabs and icons match the page.
+        const auto colour = UiTheme::isActive() ? UiTheme::spriteTint() : w.colours[widget.colour].colour;
         if (widgetIsDisabled(w, widgetIndex))
         {
             // Draw greyed out (light border bottom right shadow)
@@ -1021,9 +1115,12 @@ namespace OpenRCT2::Ui
             && widgetIndex == tbIdent.widgetIndex;
 
         // Rectangle::fillInset(rt, l, t, r, b, colour, 0x20 | (!active ? 0x40 : 0x00));
-        Rectangle::fillInset(
-            rt, { topLeft, bottomRight }, w.colours[widget.colour], Rectangle::BorderStyle::inset,
-            Rectangle::FillBrightness::light, Rectangle::FillMode::dontLightenWhenInset);
+        if (UiTheme::isActive())
+            UiTheme::drawBox(rt, { topLeft, bottomRight }, UiTheme::Bevel::sunken);
+        else
+            Rectangle::fillInset(
+                rt, { topLeft, bottomRight }, w.colours[widget.colour], Rectangle::BorderStyle::inset,
+                Rectangle::FillBrightness::light, Rectangle::FillMode::dontLightenWhenInset);
 
         // Figure out where the text should be positioned vertically.
         topLeft.y = w.windowPos.y + widget.textTop();
@@ -1065,9 +1162,11 @@ namespace OpenRCT2::Ui
 
         if (Windows::TextBoxCaretIsFlashed())
         {
-            auto colour = getColourMap(w.colours[1].colour).midLight;
+            auto colour = static_cast<PaletteIndex>(EnumValue(getColourMap(w.colours[1].colour).midLight) + 5);
+            if (UiTheme::isActive())
+                colour = UiTheme::caretColour();
             auto y = topLeft.y + 1 + widget.height() - 5;
-            Rectangle::fill(rt, { { curX, y }, { curX + width, y } }, static_cast<PaletteIndex>(EnumValue(colour) + 5));
+            Rectangle::fill(rt, { { curX, y }, { curX + width, y } }, colour);
         }
     }
 
@@ -1085,9 +1184,12 @@ namespace OpenRCT2::Ui
         auto isBlinking = (lowerBlinkBounds != upperBlinkBounds) && (percentage >= lowerBlinkBounds)
             && (percentage <= upperBlinkBounds);
 
-        Rectangle::fillInset(
-            rt, { topLeft, bottomRight }, w.colours[1], Rectangle::BorderStyle::inset, Rectangle::FillBrightness::light,
-            Rectangle::FillMode::none);
+        if (UiTheme::isActive())
+            UiTheme::drawBox(rt, { topLeft, bottomRight }, UiTheme::Bevel::sunken);
+        else
+            Rectangle::fillInset(
+                rt, { topLeft, bottomRight }, w.colours[1], Rectangle::BorderStyle::inset, Rectangle::FillBrightness::light,
+                Rectangle::FillMode::none);
         if (isBlinking)
         {
             if (GameIsNotPaused() && (gCurrentRealTimeTicks & 8))
@@ -1110,7 +1212,10 @@ namespace OpenRCT2::Ui
         ScreenCoordsXY topLeft{ w.windowPos + ScreenCoordsXY{ widget.left, widget.top } };
         ScreenCoordsXY bottomRight{ w.windowPos + ScreenCoordsXY{ widget.right, widget.bottom } };
 
-        Rectangle::fillInset(rt, { topLeft, bottomRight }, w.colours[1], Rectangle::BorderStyle::inset);
+        if (UiTheme::isActive())
+            UiTheme::drawRuleH(rt, topLeft.x, bottomRight.x - 1, topLeft.y);
+        else
+            Rectangle::fillInset(rt, { topLeft, bottomRight }, w.colours[1], Rectangle::BorderStyle::inset);
     }
 
     ImageId getColourButtonImage(Drawing::Colour colour)

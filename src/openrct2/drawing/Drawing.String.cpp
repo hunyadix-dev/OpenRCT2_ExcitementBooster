@@ -26,6 +26,7 @@
 #include "Drawing.Sprite.h"
 #include "RenderTarget.h"
 #include "TTF.h"
+#include "UiTheme.h"
 
 namespace OpenRCT2::Drawing
 {
@@ -257,6 +258,10 @@ namespace OpenRCT2::Drawing
         {
             mapping.sunnyOutline = PaletteIndex::transparent;
             mapping.shadowOutline = PaletteIndex::transparent;
+
+            // Pale text colour codes vanish on parchment; outlined text stays legible as is.
+            if (UiTheme::isActive())
+                mapping.fill = UiTheme::textColourInk(colour);
         }
 
         textPalette = mapping;
@@ -278,6 +283,11 @@ namespace OpenRCT2::Drawing
         {
             mapping.sunnyOutline = PaletteIndex::pi10;
             mapping.shadowOutline = PaletteIndex::pi10;
+        }
+        else if (UiTheme::isActive())
+        {
+            // Window colours are drawn in their lightest shade, which would vanish on parchment.
+            mapping.fill = UiTheme::windowTextInk();
         }
 
         return mapping;
@@ -732,6 +742,15 @@ namespace OpenRCT2::Drawing
             else
             {
                 TextColours newPalette = {};
+                if (UiTheme::isActive())
+                {
+                    // Disabled text on the light surfaces: faded ink.
+                    const auto ink = UiTheme::disabledInk(info.darkness == TextDarkness::regular);
+                    newPalette.fill = ink.fill;
+                    newPalette.shadowOutline = ink.shadow;
+                    info.palette = newPalette;
+                    return;
+                }
                 switch (info.darkness)
                 {
                     case TextDarkness::extraDark:

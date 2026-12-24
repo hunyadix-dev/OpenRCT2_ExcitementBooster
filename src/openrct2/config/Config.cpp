@@ -117,6 +117,12 @@ namespace OpenRCT2::Config
         ConfigEnumEntry<TemperatureUnit>("FAHRENHEIT", TemperatureUnit::fahrenheit),
     });
 
+    static const auto Enum_UiStyle = ConfigEnum<UiStyle>({
+        ConfigEnumEntry<UiStyle>("CLASSIC", UiStyle::classic),
+        ConfigEnumEntry<UiStyle>("PAPER", UiStyle::paper),
+        ConfigEnumEntry<UiStyle>("IVORY", UiStyle::ivory),
+    });
+
     static const auto Enum_FileBrowserSort = ConfigEnum<FileBrowserSort>({
         ConfigEnumEntry<FileBrowserSort>("NAME_ASCENDING", FileBrowserSort::nameAscending),
         ConfigEnumEntry<FileBrowserSort>("NAME_DESCENDING", FileBrowserSort::nameDescending),
@@ -408,6 +414,7 @@ namespace OpenRCT2::Config
             model->windowButtonsOnTheLeft = reader->GetBoolean("window_buttons_on_the_left", kWindowButtonsOnTheLeftDefault);
             model->enlargedUi = reader->GetBoolean("enlarged_ui", kEnlargedUiDefault);
             model->touchEnhancements = reader->GetBoolean("touch_enhancements", kEnlargedUiDefault);
+            model->uiStyle = reader->GetEnum<UiStyle>("ui_style", UiStyle::ivory, Enum_UiStyle);
         }
     }
 
@@ -435,6 +442,7 @@ namespace OpenRCT2::Config
         writer->WriteBoolean("window_buttons_on_the_left", model->windowButtonsOnTheLeft);
         writer->WriteBoolean("enlarged_ui", model->enlargedUi);
         writer->WriteBoolean("touch_enhancements", model->touchEnhancements);
+        writer->WriteEnum<UiStyle>("ui_style", model->uiStyle, Enum_UiStyle);
     }
 
     static void ReadSound(IIniReader* reader)

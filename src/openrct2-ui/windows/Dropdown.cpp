@@ -24,6 +24,7 @@
 #include <openrct2/drawing/Rectangle.h>
 #include <openrct2/drawing/RenderTarget.h>
 #include <openrct2/drawing/Text.h>
+#include <openrct2/drawing/UiTheme.h>
 #include <openrct2/interface/ColourWithFlags.h>
 #include <openrct2/localisation/Formatter.h>
 #include <openrct2/localisation/Formatting.h>
@@ -146,7 +147,11 @@ namespace OpenRCT2::Ui::Windows
             const auto rightBottom = leftTop + ScreenCoordsXY{ ItemWidth - 4, 0 };
             const auto shadowOffset = ScreenCoordsXY{ 0, 1 };
 
-            if (colours[0].flags.has(ColourFlag::translucent))
+            if (UiTheme::isActive())
+            {
+                UiTheme::drawRuleH(rt, leftTop.x, rightBottom.x, leftTop.y);
+            }
+            else if (colours[0].flags.has(ColourFlag::translucent))
             {
                 auto palette = kTranslucentWindowPalettes[EnumValue(colours[0].colour)];
                 Rectangle::filter(rt, { leftTop, rightBottom }, palette.highlight);
@@ -165,7 +170,9 @@ namespace OpenRCT2::Ui::Windows
             StringId format, Colour background)
         {
             ColourWithFlags colour = { background };
-            if (highlighted)
+            if (highlighted && UiTheme::isActive())
+                colour = UiTheme::selectionTextColour();
+            else if (highlighted)
                 colour.colour = Colour::white;
             if (item.isDisabled())
                 colour = { background, { ColourFlag::inset } };
@@ -179,7 +186,10 @@ namespace OpenRCT2::Ui::Windows
 
         void onDraw(RenderTarget& rt) override
         {
-            drawWidgets(rt);
+            if (UiTheme::isActive())
+                UiTheme::drawSheet(rt, { windowPos, windowPos + ScreenCoordsXY{ width - 1, height - 1 } }, windowPos);
+            else
+                drawWidgets(rt);
 
             int32_t highlightedIndex = gDropdown.highlightedIndex;
 
@@ -199,7 +209,10 @@ namespace OpenRCT2::Ui::Windows
                 {
                     // Darken the cell's background slightly when highlighted
                     const ScreenCoordsXY rightBottom = screenCoords + ScreenCoordsXY{ ItemWidth - 1, ItemHeight - 1 };
-                    Rectangle::filter(rt, { screenCoords, rightBottom }, FilterPaletteID::paletteDarken3);
+                    if (UiTheme::isActive() && !gDropdown.cellDrawFunction.has_value())
+                        UiTheme::drawSelection(rt, { screenCoords, rightBottom });
+                    else
+                        Rectangle::filter(rt, { screenCoords, rightBottom }, FilterPaletteID::paletteDarken3);
                 }
 
                 if (gDropdown.items[i].isSeparator())

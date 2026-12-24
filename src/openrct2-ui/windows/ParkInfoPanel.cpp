@@ -18,6 +18,7 @@
 #include <openrct2/drawing/Drawing.h>
 #include <openrct2/drawing/Rectangle.h>
 #include <openrct2/drawing/Text.h>
+#include <openrct2/drawing/UiTheme.h>
 #include <openrct2/ui/WindowManager.h>
 
 using namespace OpenRCT2::Drawing;
@@ -49,24 +50,21 @@ namespace OpenRCT2::Ui::Windows
     class ParkInfoPanel final : public Window
     {
     private:
-        Drawing::Colour getHoverWidgetColour(WidgetIndex index)
+        ColourWithFlags getHoverWidgetColour(WidgetIndex index)
         {
-            return (
-                gHoverWidget.windowClassification == WindowClass::parkInfoPanel && gHoverWidget.widgetIndex == index
-                    ? static_cast<Drawing::Colour>(Drawing::Colour::white)
-                    : colours[0].colour);
+            const bool hovered = gHoverWidget.windowClassification == WindowClass::parkInfoPanel
+                && gHoverWidget.widgetIndex == index;
+            return UiTheme::infoPanelTextColour(colours[0].colour, hovered);
         }
 
         void drawPanel(RenderTarget& rt)
         {
             const auto& panelWidget = widgets[WIDX_PANEL_OUTSET];
-            const auto topLeft = windowPos + ScreenCoordsXY{ panelWidget.left + 1, panelWidget.top + 1 };
-            const auto bottomRight = windowPos + ScreenCoordsXY{ panelWidget.right - 1, panelWidget.bottom - 1 };
+            const auto topLeft = windowPos + ScreenCoordsXY{ panelWidget.left, panelWidget.top };
+            const auto bottomRight = windowPos + ScreenCoordsXY{ panelWidget.right, panelWidget.bottom };
 
             // Draw green inset rectangle on panel
-            Rectangle::fillInset(
-                rt, { topLeft, bottomRight }, colours[0], Rectangle::BorderStyle::inset, Rectangle::FillBrightness::light,
-                Rectangle::FillMode::none);
+            UiTheme::drawInfoPanel(rt, { topLeft, bottomRight }, windowPos, colours[0]);
 
             // Figure out how much line height we have to work with.
             uint32_t line_height = FontGetLineHeight(FontStyle::medium);
@@ -126,9 +124,13 @@ namespace OpenRCT2::Ui::Windows
         void drawParkRating(RenderTarget& rt, Colour colour, bool blink, const ScreenCoordsXY& coords, uint8_t factor)
         {
             int16_t bar_width = (factor * 114) / 255;
-            Rectangle::fillInset(
-                rt, { coords + ScreenCoordsXY{ 1, 1 }, coords + ScreenCoordsXY{ 114, 9 } }, colours[0],
-                Rectangle::BorderStyle::inset, Rectangle::FillBrightness::light, Rectangle::FillMode::none);
+            if (UiTheme::isActive())
+                UiTheme::drawBox(
+                    rt, { coords + ScreenCoordsXY{ 1, 1 }, coords + ScreenCoordsXY{ 114, 9 } }, UiTheme::Bevel::sunken);
+            else
+                Rectangle::fillInset(
+                    rt, { coords + ScreenCoordsXY{ 1, 1 }, coords + ScreenCoordsXY{ 114, 9 } }, colours[0],
+                    Rectangle::BorderStyle::inset, Rectangle::FillBrightness::light, Rectangle::FillMode::none);
             if (!blink || GameIsPaused() || (gCurrentRealTimeTicks & 8))
             {
                 if (bar_width > 2)

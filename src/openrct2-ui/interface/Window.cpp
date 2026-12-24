@@ -23,6 +23,7 @@
 #include <openrct2/config/Config.h>
 #include <openrct2/drawing/Rectangle.h>
 #include <openrct2/drawing/RenderTarget.h>
+#include <openrct2/drawing/UiTheme.h>
 #include <openrct2/interface/Viewport.h>
 #include <openrct2/interface/Widget.h>
 #include <openrct2/ui/WindowManager.h>
@@ -1022,6 +1023,8 @@ namespace OpenRCT2::Ui::Windows
      */
     void WindowDrawViewport(RenderTarget& rt, WindowBase& w)
     {
+        // The world inside a viewport is not paper; keep its text colours untouched.
+        UiTheme::ScopedActive notPaper(false);
         ViewportRender(rt, w.viewport);
     }
 

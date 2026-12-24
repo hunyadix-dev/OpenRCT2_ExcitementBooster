@@ -16,6 +16,7 @@
 #include "IDrawingContext.h"
 #include "IDrawingEngine.h"
 #include "RenderTarget.h"
+#include "UiTheme.h"
 
 using OpenRCT2::Drawing::IDrawingContext;
 
@@ -27,7 +28,9 @@ namespace OpenRCT2::Drawing::Rectangle
         if (drawingEngine != nullptr)
         {
             IDrawingContext* dc = drawingEngine->GetDrawingContext();
-            dc->FillRect(rt, paletteIndex, rect.getLeft(), rect.getTop(), rect.getRight(), rect.getBottom(), crossHatch);
+            dc->FillRect(
+                rt, UiTheme::remapFill(paletteIndex), rect.getLeft(), rect.getTop(), rect.getRight(), rect.getBottom(),
+                crossHatch);
         }
     }
 

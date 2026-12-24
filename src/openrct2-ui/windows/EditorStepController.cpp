@@ -22,6 +22,7 @@
 #include <openrct2/drawing/Drawing.h>
 #include <openrct2/drawing/Rectangle.h>
 #include <openrct2/drawing/Text.h>
+#include <openrct2/drawing/UiTheme.h>
 #include <openrct2/localisation/StringIds.h>
 #include <openrct2/management/Research.h>
 #include <openrct2/scenario/Scenario.h>
@@ -314,23 +315,17 @@ namespace OpenRCT2::Ui::Windows
 
         void drawButtonCaption(RenderTarget& rt)
         {
-            const auto topLeft = windowPos + ScreenCoordsXY{ widgets[WIDX_IMAGE].left + 1, widgets[WIDX_IMAGE].top + 1 };
-            const auto bottomRight = windowPos
-                + ScreenCoordsXY{ widgets[WIDX_IMAGE].right - 1, widgets[WIDX_IMAGE].bottom - 1 };
-            Rectangle::fillInset(
-                rt, { topLeft, bottomRight }, colours[1], Rectangle::BorderStyle::inset, Rectangle::FillBrightness::light,
-                Rectangle::FillMode::none);
+            const auto topLeft = windowPos + ScreenCoordsXY{ widgets[WIDX_IMAGE].left, widgets[WIDX_IMAGE].top };
+            const auto bottomRight = windowPos + ScreenCoordsXY{ widgets[WIDX_IMAGE].right, widgets[WIDX_IMAGE].bottom };
+            UiTheme::drawInfoPanel(rt, { topLeft, bottomRight }, windowPos, colours[1]);
 
             const bool isPrevious = direction == StepDirection::previous;
             const auto& layout = isPrevious ? kStepFrames[0] : kStepFrames[1];
 
             GfxDrawSprite(rt, ImageId(layout.image), windowPos + layout.imageOffset);
 
-            Drawing::Colour textColour = colours[1].colour;
-            if (widgetIsHighlighted(*this, WIDX_STEP_BUTTON))
-            {
-                textColour = Drawing::Colour::white;
-            }
+            const auto textColour = UiTheme::infoPanelTextColour(
+                colours[1].colour, widgetIsHighlighted(*this, WIDX_STEP_BUTTON));
 
             drawText(rt, windowPos + layout.labelOffset, layout.label, { textColour, TextAlignment::centre });
 

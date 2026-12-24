@@ -19,6 +19,7 @@
 #include <openrct2/drawing/Drawing.h>
 #include <openrct2/drawing/Rectangle.h>
 #include <openrct2/drawing/Text.h>
+#include <openrct2/drawing/UiTheme.h>
 #include <openrct2/localisation/Localisation.Date.h>
 #include <openrct2/ui/WindowManager.h>
 
@@ -47,24 +48,21 @@ namespace OpenRCT2::Ui::Windows
     class DateInfoPanel final : public Window
     {
     private:
-        Drawing::Colour getHoverWidgetColour(WidgetIndex index)
+        ColourWithFlags getHoverWidgetColour(WidgetIndex index)
         {
-            return (
-                gHoverWidget.windowClassification == WindowClass::dateInfoPanel && gHoverWidget.widgetIndex == index
-                    ? static_cast<Drawing::Colour>(Drawing::Colour::white)
-                    : colours[0].colour);
+            const bool hovered = gHoverWidget.windowClassification == WindowClass::dateInfoPanel
+                && gHoverWidget.widgetIndex == index;
+            return UiTheme::infoPanelTextColour(colours[0].colour, hovered);
         }
 
         void drawPanel(RenderTarget& rt)
         {
             const auto& panelWidget = widgets[WIDX_PANEL_OUTSET];
-            const auto topLeft = windowPos + ScreenCoordsXY{ panelWidget.left + 1, panelWidget.top + 1 };
-            const auto bottomRight = windowPos + ScreenCoordsXY{ panelWidget.right - 1, panelWidget.bottom - 1 };
+            const auto topLeft = windowPos + ScreenCoordsXY{ panelWidget.left, panelWidget.top };
+            const auto bottomRight = windowPos + ScreenCoordsXY{ panelWidget.right, panelWidget.bottom };
 
             // Draw green inset rectangle on panel
-            Rectangle::fillInset(
-                rt, { topLeft, bottomRight }, colours[0], Rectangle::BorderStyle::inset, Rectangle::FillBrightness::light,
-                Rectangle::FillMode::none);
+            UiTheme::drawInfoPanel(rt, { topLeft, bottomRight }, windowPos, colours[0]);
 
             auto screenCoords = ScreenCoordsXY{ (panelWidget.left + panelWidget.right) / 2 + windowPos.x,
                                                 panelWidget.top + windowPos.y + 2 };

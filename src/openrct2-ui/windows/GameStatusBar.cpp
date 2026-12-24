@@ -16,6 +16,7 @@
 #include <openrct2/OpenRCT2.h>
 #include <openrct2/drawing/Rectangle.h>
 #include <openrct2/drawing/Text.h>
+#include <openrct2/drawing/UiTheme.h>
 #include <openrct2/localisation/StringIds.h>
 #include <openrct2/management/NewsItem.h>
 #include <openrct2/ui/WindowManager.h>
@@ -44,11 +45,11 @@ namespace OpenRCT2::Ui::Windows
         {
             Widget* middleOutsetWidget = &widgets[WIDX_PANEL_OUTSET];
 
-            Rectangle::fillInset(
+            UiTheme::drawInfoPanel(
                 rt,
-                { windowPos + ScreenCoordsXY{ middleOutsetWidget->left + 1, middleOutsetWidget->top + 1 },
-                  windowPos + ScreenCoordsXY{ middleOutsetWidget->right - 1, middleOutsetWidget->bottom - 1 } },
-                colours[0], Rectangle::BorderStyle::inset, Rectangle::FillBrightness::light, Rectangle::FillMode::none);
+                { windowPos + ScreenCoordsXY{ middleOutsetWidget->left, middleOutsetWidget->top },
+                  windowPos + ScreenCoordsXY{ middleOutsetWidget->right, middleOutsetWidget->bottom } },
+                windowPos, colours[0]);
 
             // Figure out how much line height we have to work with.
             uint32_t line_height = FontGetLineHeight(FontStyle::medium);

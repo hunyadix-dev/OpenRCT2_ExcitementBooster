@@ -43,6 +43,14 @@ namespace OpenRCT2
         fahrenheit
     };
 
+    // How windows are drawn: the original look, textured parchment, or flat ivory with gold.
+    enum class UiStyle : int32_t
+    {
+        classic,
+        paper,
+        ivory,
+    };
+
     enum class ScaleQuality : int32_t
     {
         nearestNeighbour,

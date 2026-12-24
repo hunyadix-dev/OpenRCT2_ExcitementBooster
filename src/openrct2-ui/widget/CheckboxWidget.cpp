@@ -14,6 +14,7 @@
 #include <openrct2/drawing/ColourMap.h>
 #include <openrct2/drawing/Rectangle.h>
 #include <openrct2/drawing/Text.h>
+#include <openrct2/drawing/UiTheme.h>
 #include <openrct2/localisation/StringIds.h>
 
 using namespace OpenRCT2::Drawing;
@@ -30,9 +31,13 @@ namespace OpenRCT2::Ui::Widgets
         auto colour = w.colours[widget.colour];
 
         // checkbox
-        Rectangle::fillInset(
-            rt, { midLeft - ScreenCoordsXY{ 0, 5 }, midLeft + ScreenCoordsXY{ 9, 4 } }, colour, Rectangle::BorderStyle::inset,
-            Rectangle::FillBrightness::light, Rectangle::FillMode::dontLightenWhenInset);
+        if (UiTheme::isActive())
+            UiTheme::drawCheckbox(
+                rt, { midLeft - ScreenCoordsXY{ 0, 5 }, midLeft + ScreenCoordsXY{ 9, 4 } }, widgetIsPressed(w, widgetIndex));
+        else
+            Rectangle::fillInset(
+                rt, { midLeft - ScreenCoordsXY{ 0, 5 }, midLeft + ScreenCoordsXY{ 9, 4 } }, colour,
+                Rectangle::BorderStyle::inset, Rectangle::FillBrightness::light, Rectangle::FillMode::dontLightenWhenInset);
 
         if (widgetIsDisabled(w, widgetIndex))
         {

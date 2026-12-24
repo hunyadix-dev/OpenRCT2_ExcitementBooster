@@ -18,6 +18,7 @@
 #include "IDrawingContext.h"
 #include "IDrawingEngine.h"
 #include "RenderTarget.h"
+#include "UiTheme.h"
 
 #include <cassert>
 #include <cmath>
@@ -159,7 +160,7 @@ void GfxClear(RenderTarget& rt, PaletteIndex paletteIndex)
     if (drawingEngine != nullptr)
     {
         IDrawingContext* dc = drawingEngine->GetDrawingContext();
-        dc->Clear(rt, paletteIndex);
+        dc->Clear(rt, UiTheme::remapFill(paletteIndex));
     }
 }
 
