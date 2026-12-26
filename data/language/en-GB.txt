@@ -3886,19 +3886,19 @@ STR_7940    :Research tree
 STR_7941    :Transport
 STR_7942    :Coasters
 STR_7943    :Gentle
-STR_7944    :Thrill & Water
+STR_7944    :Thrill
 STR_7945    :Shops
 STR_7946    :Scenery
 STR_7947    :Perks
 STR_7948    :Transport rides
 STR_7949    :Roller coasters
 STR_7950    :Gentle rides
-STR_7951    :Thrill and water rides
+STR_7951    :Thrill rides
 STR_7952    :Shops and stalls
 STR_7953    :Scenery and theming
 STR_7954    :Perks and upgrades
 STR_7955    :{GREY}Tier {COMMA16}
-STR_7956    :{YELLOW}Start
+STR_7956    :Water
 STR_7957    :{YELLOW}{CURRENCY}
 STR_7958    :Research
 STR_7959    :Queue
@@ -3914,7 +3914,7 @@ STR_7968    :{BLACK}Available to research
 STR_7969    :{BLACK}Locked: research what it requires first
 STR_7970    :{BLACK}Being researched
 STR_7971    :{BLACK}In the queue at position {COMMA16}
-STR_7972    :Now: {BLACK}{STRINGID}
+STR_7972    :Now: {BLACK}{STRING}
 STR_7973    :Now: {BLACK}nothing
 STR_7974    :{GREY}Next payment: {BLACK}{CURRENCY}{GREY} on {STRINGID} {STRINGID}
 STR_7975    :{RED}Waiting for {CURRENCY} to continue
@@ -3932,3 +3932,26 @@ STR_7986    :Auto-pick
 STR_7987    :{GREY}Unlocks: {STRING}
 STR_7988    :{GREY}{STRINGID}
 STR_7989    :{GREY}Fully paid - done on {STRINGID} {STRINGID}
+STR_7990    :Water rides
+STR_7991    :{GREY}{STRING}
+STR_7992    :{BLACK}Not in this park, so it can't be researched
+STR_7993    :Show rides not in this park
+STR_7994    :Show greyed out cards for the rides, stalls and scenery this park does not have
+STR_7995    :Wooden
+STR_7996    :Family
+STR_7997    :Classic steel
+STR_7998    :Modern steel
+STR_7999    :Suspended
+STR_8000    :Sleds & Boats
+STR_8001    :Facilities
+STR_8002    :Souvenirs
+STR_8003    :Drinks
+STR_8004    :Sweets
+STR_8005    :Bakery
+STR_8006    :Fast food
+STR_8007    :Asian
+STR_8008    :Nature
+STR_8009    :History & Adventure
+STR_8010    :Fantasy & Space
+STR_8011    :Other
+STR_8012    :World

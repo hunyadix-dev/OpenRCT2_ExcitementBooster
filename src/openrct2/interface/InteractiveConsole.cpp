@@ -114,9 +114,8 @@ static void ConsoleCommandResearchTree(InteractiveConsole& console, const argume
     const auto command = argv.empty() ? std::string("list") : argv[0];
     if (command == "list")
     {
-        static constexpr const char* kTabNames[] = { "transport", "coasters", "gentle", "thrill&water",
-                                                     "shops",     "scenery",  "perks" };
-        static constexpr const char* kStateNames[] = { "owned", "available", "researching", "locked" };
+        static constexpr const char* kTabNames[] = { "transport", "coasters", "gentle", "thrill", "water", "shops", "scenery", "perks" };
+        static constexpr const char* kStateNames[] = { "owned", "available", "researching", "locked", "absent" };
         const auto isInvented = [&gameState](const ResearchItem& item) {
             return std::find(gameState.researchItemsInvented.begin(), gameState.researchItemsInvented.end(), item)
                 != gameState.researchItemsInvented.end();
@@ -124,12 +123,14 @@ static void ConsoleCommandResearchTree(InteractiveConsole& console, const argume
         for (size_t i = 0; i < tree.nodes.size(); i++)
         {
             const auto& node = tree.nodes[i];
+            if (node.item.isNull())
+                continue;
             char name[128]{};
             FormatStringLegacy(name, sizeof(name), node.item.getName(), nullptr);
             const auto state = ResearchTreeGetState(tree, static_cast<uint16_t>(i), isInvented);
             const auto queued = ResearchTreeQueuePosition(tree, static_cast<uint16_t>(i));
             console.WriteFormatLine(
-                "%3zu %-12s t%u c%u p[%d,%d] %-11s %3u%% paid %u/4%s  %s", i, kTabNames[EnumValue(node.tab)], node.tier,
+                "%3zu %-9s g%u t%u c%u p[%d,%d] %-11s %3u%% paid %u/4%s  %s", i, kTabNames[EnumValue(node.tab)], node.group, node.tier,
                 node.column, node.parents[0], node.parents[1], kStateNames[EnumValue(state)],
                 static_cast<unsigned>(static_cast<uint64_t>(node.progress) * 100 / kResearchNodeDuration), node.partsPaid,
                 queued ? (" q" + std::to_string(queued)).c_str() : "", name);

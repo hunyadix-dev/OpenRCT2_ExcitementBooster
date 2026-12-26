@@ -18,7 +18,7 @@
 #include <optional>
 #include <vector>
 
-// The research tree: research items laid out per tab in tiers, each depending on one or two items in the tier above,
+// The research tree: research items laid out per tab in tiers, each depending on up to two items in earlier tiers,
 // chosen by the player instead of researched in list order. Every node takes the same research time; deeper tiers
 // cost more, paid in four parts as research progresses.
 //
@@ -30,7 +30,8 @@ enum class ResearchTab : uint8_t
     transport,
     rollerCoasters,
     gentle,
-    thrillAndWater,
+    thrill,
+    water,
     shops,
     scenery,
     perks, // placeholder: no nodes yet
@@ -42,10 +43,13 @@ enum class ResearchNodeState : uint8_t
     owned,       // invented
     available,   // every parent owned, can be researched
     researching, // the current node
-    locked,      // a parent is not owned yet
+    locked,      // something it requires is not owned yet
+    absent,      // the park does not have this ride: it can never be researched here
 };
 
 constexpr int16_t kResearchNodeNone = -1;
+constexpr int16_t kResearchSlotNone = -1;
+constexpr int16_t kResearchSlotAlwaysOwned = -2;
 constexpr size_t kResearchTreeMaxParents = 2;
 constexpr size_t kResearchQueueMax = 64;
 constexpr uint8_t kResearchPriceParts = 4;
@@ -58,10 +62,17 @@ constexpr uint32_t kResearchNodeStep = 250;
 
 struct ResearchNode
 {
-    ResearchItem item{};
+    ResearchNode()
+    {
+        item.setNull();
+    }
+
+    ResearchItem item{}; // null when the park does not have the slot's ride
     ResearchTab tab{};
+    uint8_t group{};                 // which tree of the tab's submenu
+    int16_t slot{ kResearchSlotNone }; // place in the default layout; extra vehicles share their ride's
     uint8_t tier{};
-    uint8_t column{}; // layout position in half slots, centred within the tab's widest tier
+    uint8_t column{}; // layout position in half cards, from the left of its group
     std::array<int16_t, kResearchTreeMaxParents> parents{ kResearchNodeNone, kResearchNodeNone };
     uint32_t progress{}; // banked progress, 0 .. kResearchNodeDuration
     uint8_t partsPaid{}; // price quarters paid so far, at 20, 40, 60 and 80 % progress
@@ -72,15 +83,14 @@ struct ResearchTree
     std::vector<ResearchNode> nodes;
     std::optional<uint16_t> current; // node being researched
     std::vector<uint16_t> queue;     // up to kResearchQueueMax nodes, researched in order after the current one
+    uint16_t layoutVersion{};        // kResearchLayoutVersion the nodes were laid out with
     bool authored{};                 // edited in the scenario editor: never regenerated
 };
 
 using ResearchIsInventedFunc = std::function<bool(const ResearchItem&)>;
 
-// Whether an item is another vehicle of its ride type (and so hangs under that ride's node), rather than a ride of its
-// own. Ride types whose vehicles are listed separately (shops, most flat rides) share a type across different rides.
-// Unset: every ride item groups with its base ride type.
-using ResearchGroupsWithBaseFunc = std::function<bool(const ResearchItem&)>;
+// The default layout's slot for an item (ResearchLayoutFindSlot, given the item's object).
+using ResearchSlotFunc = std::function<int16_t(const ResearchItem&)>;
 
 ResearchTab ResearchTabFromCategory(ResearchCategory category);
 
@@ -93,32 +103,36 @@ money64 ResearchNodePricePart(uint8_t tier, uint8_t part);
 // Progress at which a price part (0-based) falls due: 20, 40, 60 and 80 % of the research time.
 uint32_t ResearchNodePartThreshold(uint8_t part);
 
-// Builds the tree from the invented and uninvented lists, deterministically: the same lists give the same tree.
+// Puts the items of both lists on the default layout, deterministically: the same lists give the same tree. The first
+// item of a slot takes its place, further ones (extra vehicles) hang under it, one tier down.
 ResearchTree ResearchTreeGenerate(
-    const std::vector<ResearchItem>& invented, const std::vector<ResearchItem>& uninvented,
-    const ResearchGroupsWithBaseFunc& groupsWithBase = nullptr);
+    const std::vector<ResearchItem>& invented, const std::vector<ResearchItem>& uninvented, const ResearchSlotFunc& slotOf);
 
-// Whether the tree holds exactly the items of both lists (in any order).
+// Whether the tree is laid out with the current layout and holds exactly the items of both lists (in any order).
 bool ResearchTreeMatches(
-    const ResearchTree& tree, const std::vector<ResearchItem>& invented, const std::vector<ResearchItem>& uninvented);
+    const ResearchTree& tree, const std::vector<ResearchItem>& invented, const std::vector<ResearchItem>& uninvented,
+    const ResearchSlotFunc& slotOf);
 
 // Regenerates the tree from the lists, carrying over banked progress, paid parts, the current node and the queue for
 // items that are still present.
 ResearchTree ResearchTreeRegenerate(
     const ResearchTree& previous, const std::vector<ResearchItem>& invented, const std::vector<ResearchItem>& uninvented,
-    const ResearchGroupsWithBaseFunc& groupsWithBase = nullptr);
+    const ResearchSlotFunc& slotOf);
+
+// What a node needs: its parents, and in place of a parent the park does not have, what that one needs.
+std::vector<uint16_t> ResearchTreeRequirements(const ResearchTree& tree, uint16_t index);
 
 std::optional<uint16_t> ResearchTreeFind(const ResearchTree& tree, const ResearchItem& item);
 
 ResearchNodeState ResearchTreeGetState(const ResearchTree& tree, uint16_t index, const ResearchIsInventedFunc& isInvented);
 
-// Not invented, and every parent invented.
+// In the park, not invented, and everything it requires invented.
 bool ResearchTreeIsAvailable(const ResearchTree& tree, uint16_t index, const ResearchIsInventedFunc& isInvented);
 
 // Position in the queue, 1-based, or 0 when the node is not queued.
 size_t ResearchTreeQueuePosition(const ResearchTree& tree, uint16_t index);
 
-// Drops queued nodes that can no longer be reached: a node stays only while each of its parents is owned, being
+// Drops queued nodes that can no longer be reached: a node stays only while everything it requires is owned, being
 // researched, or queued before it. Removing a node from the queue so takes everything queued under it along.
 void ResearchTreePruneQueue(ResearchTree& tree, const ResearchIsInventedFunc& isInvented);
 

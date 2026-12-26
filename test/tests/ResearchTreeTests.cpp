@@ -10,6 +10,12 @@
 #include <algorithm>
 #include <gtest/gtest.h>
 #include <openrct2/management/ResearchTree.h>
+#include <openrct2/management/ResearchTreeLayout.h>
+#include <openrct2/ride/Ride.h>
+#include <openrct2/ride/RideData.h>
+#include <set>
+
+using namespace OpenRCT2;
 
 using OpenRCT2::Research::EntryType;
 
@@ -25,12 +31,28 @@ namespace
         return ResearchItem(EntryType::scenery, entry, 0, ResearchCategory::sceneryGroup, 0);
     }
 
-    // Ride entries 100.. with distinct ride types 1.., all in one category.
-    std::vector<ResearchItem> Rides(size_t count, ResearchCategory category, uint16_t firstEntry = 100, uint8_t firstType = 1)
+    // An item of a ride type, with the type's own place in the default layout.
+    ResearchItem Of(ride_type_t rideType, uint16_t entry = 0)
+    {
+        return RideItem(entry + 1000, static_cast<uint8_t>(rideType), ResearchCategory::transport);
+    }
+
+    int16_t SlotOf(const ResearchItem& item)
+    {
+        if (item.type == EntryType::scenery)
+            return item.entryIndex == 0 ? kResearchSlotAlwaysOwned : kResearchSlotNone;
+        return ResearchLayoutFindSlot(item.type, item.baseRideType, {});
+    }
+
+    // One item for every slot that has a ride type.
+    std::vector<ResearchItem> OneOfEach()
     {
         std::vector<ResearchItem> items;
-        for (size_t i = 0; i < count; i++)
-            items.push_back(RideItem(static_cast<uint16_t>(firstEntry + i), static_cast<uint8_t>(firstType + i), category));
+        for (const auto& slot : ResearchLayoutSlots())
+        {
+            if (slot.rideTypes[0] != kRideTypeNull)
+                items.push_back(Of(slot.rideTypes[0]));
+        }
         return items;
     }
 
@@ -40,17 +62,6 @@ namespace
             return std::find(invented.begin(), invented.end(), item) != invented.end();
         };
     }
-
-    std::vector<size_t> NodesInTab(const ResearchTree& tree, ResearchTab tab)
-    {
-        std::vector<size_t> result;
-        for (size_t i = 0; i < tree.nodes.size(); i++)
-        {
-            if (tree.nodes[i].tab == tab)
-                result.push_back(i);
-        }
-        return result;
-    }
 } // namespace
 
 TEST(ResearchTreeTest, TabsFollowCategories)
@@ -58,22 +69,97 @@ TEST(ResearchTreeTest, TabsFollowCategories)
     EXPECT_EQ(ResearchTabFromCategory(ResearchCategory::transport), ResearchTab::transport);
     EXPECT_EQ(ResearchTabFromCategory(ResearchCategory::rollercoaster), ResearchTab::rollerCoasters);
     EXPECT_EQ(ResearchTabFromCategory(ResearchCategory::gentle), ResearchTab::gentle);
-    EXPECT_EQ(ResearchTabFromCategory(ResearchCategory::thrill), ResearchTab::thrillAndWater);
-    EXPECT_EQ(ResearchTabFromCategory(ResearchCategory::water), ResearchTab::thrillAndWater);
+    EXPECT_EQ(ResearchTabFromCategory(ResearchCategory::thrill), ResearchTab::thrill);
+    EXPECT_EQ(ResearchTabFromCategory(ResearchCategory::water), ResearchTab::water);
     EXPECT_EQ(ResearchTabFromCategory(ResearchCategory::shop), ResearchTab::shops);
     EXPECT_EQ(ResearchTabFromCategory(ResearchCategory::sceneryGroup), ResearchTab::scenery);
 }
 
-TEST(ResearchTreeTest, GenerationIsDeterministic)
+TEST(ResearchTreeTest, LayoutIsSound)
 {
-    auto invented = Rides(2, ResearchCategory::rollercoaster);
-    auto uninvented = Rides(12, ResearchCategory::rollercoaster, 200, 50);
-    auto more = Rides(5, ResearchCategory::thrill, 300, 90);
-    uninvented.insert(uninvented.end(), more.begin(), more.end());
+    const auto slots = ResearchLayoutSlots();
+    ASSERT_GT(slots.size(), 100u);
+    std::set<std::string_view> objects;
+    std::set<ride_type_t> types;
+    for (size_t i = 0; i < slots.size(); i++)
+    {
+        const auto& slot = slots[i];
+        EXPECT_LT(slot.group, kResearchMaxGroups);
+        EXPECT_FALSE(slot.objects[0].empty());
+        for (auto object : slot.objects)
+        {
+            if (!object.empty())
+            {
+                EXPECT_TRUE(objects.insert(object).second) << object;
+            }
+        }
+        for (auto type : slot.rideTypes)
+        {
+            if (type != kRideTypeNull)
+            {
+                EXPECT_TRUE(types.insert(type).second) << type;
+            }
+        }
+        for (auto parent : slot.parents)
+        {
+            if (parent == kResearchNodeNone)
+                continue;
+            ASSERT_LT(static_cast<size_t>(parent), slots.size());
+            EXPECT_EQ(slots[parent].tab, slot.tab);
+            EXPECT_EQ(slots[parent].group, slot.group);
+            EXPECT_LT(slots[parent].tier, slot.tier);
+        }
+        for (size_t j = 0; j < i; j++)
+        {
+            if (slots[j].tab == slot.tab && slots[j].group == slot.group && slots[j].tier == slot.tier)
+            {
+                EXPECT_GE(std::abs(slots[j].column - slot.column), 2) << i << " and " << j;
+            }
+        }
+    }
+    EXPECT_EQ(ResearchLayoutGroupCount(ResearchTab::rollerCoasters), 6);
+    EXPECT_EQ(ResearchLayoutGroupCount(ResearchTab::shops), 7);
+    EXPECT_EQ(ResearchLayoutGroupCount(ResearchTab::scenery), 5);
+    EXPECT_EQ(ResearchLayoutGroupCount(ResearchTab::gentle), 1);
+}
 
-    const auto a = ResearchTreeGenerate(invented, uninvented);
-    const auto b = ResearchTreeGenerate(invented, uninvented);
-    ASSERT_EQ(a.nodes.size(), b.nodes.size());
+TEST(ResearchTreeTest, SlotsAreFoundByObjectThenByRideType)
+{
+    const auto slotOf = [](ride_type_t type, std::string_view id) { return ResearchLayoutFindSlot(EntryType::ride, type, id); };
+    // Every food stall has the same ride type: only the object tells them apart.
+    EXPECT_NE(slotOf(RIDE_TYPE_FOOD_STALL, "rct2.ride.pizzs"), slotOf(RIDE_TYPE_FOOD_STALL, "rct2.ride.hotds"));
+    // A custom stall or coaster goes with its type.
+    EXPECT_GE(slotOf(RIDE_TYPE_FOOD_STALL, "custom.ride.kebab"), 0);
+    EXPECT_EQ(slotOf(RIDE_TYPE_TWISTER_ROLLER_COASTER, "custom"), slotOf(RIDE_TYPE_TWISTER_ROLLER_COASTER, "rct2.ride.bmsd"));
+    EXPECT_EQ(ResearchLayoutFindSlot(EntryType::scenery, kRideTypeNull, "rct2.scenery_group.scgtrees"), kResearchSlotAlwaysOwned);
+    EXPECT_EQ(ResearchLayoutFindSlot(EntryType::scenery, kRideTypeNull, "custom.scenery_group.x"), kResearchSlotNone);
+}
+
+TEST(ResearchTreeTest, EveryRideTypeThatCanBeResearchedHasASlot)
+{
+    for (ride_type_t type = 0; type < RIDE_TYPE_COUNT; type++)
+    {
+        const auto& descriptor = GetRideTypeDescriptor(type);
+        if (descriptor.Category == RideCategory::none || !RideTypeIsValid(type))
+            continue;
+        const auto slot = ResearchLayoutFindSlot(EntryType::ride, type, {});
+        ASSERT_GE(slot, 0) << descriptor.Name;
+        EXPECT_EQ(ResearchLayoutSlots()[slot].tab, ResearchTabFromCategory(descriptor.GetResearchCategory())) << descriptor.Name;
+    }
+}
+
+TEST(ResearchTreeTest, GenerationPutsItemsOnTheirSlots)
+{
+    const std::vector<ResearchItem> invented = { Of(RIDE_TYPE_MONORAIL), SceneryItem(0) };
+    const std::vector<ResearchItem> uninvented = { Of(RIDE_TYPE_LIFT), Of(RIDE_TYPE_MAZE), SceneryItem(5) };
+    const auto a = ResearchTreeGenerate(invented, uninvented, SlotOf);
+    const auto b = ResearchTreeGenerate(invented, uninvented, SlotOf);
+    ASSERT_EQ(a.nodes.size(), ResearchLayoutSlots().size() + 1); // the custom scenery set stands on its own
+    EXPECT_FALSE(ResearchTreeFind(a, SceneryItem(0)).has_value()); // always owned: not in the trees
+    EXPECT_TRUE(ResearchTreeMatches(a, invented, uninvented, SlotOf));
+
+    const auto maze = *ResearchTreeFind(a, Of(RIDE_TYPE_MAZE));
+    EXPECT_EQ(a.nodes[maze].tier, ResearchLayoutSlots()[a.nodes[maze].slot].tier);
     for (size_t i = 0; i < a.nodes.size(); i++)
     {
         EXPECT_EQ(a.nodes[i].item, b.nodes[i].item);
@@ -83,130 +169,124 @@ TEST(ResearchTreeTest, GenerationIsDeterministic)
     }
 }
 
-TEST(ResearchTreeTest, EveryItemBecomesOneNode)
+TEST(ResearchTreeTest, ExtraVehiclesHangUnderTheirRideWithoutOverlaps)
 {
-    const auto invented = Rides(3, ResearchCategory::transport);
-    auto uninvented = Rides(4, ResearchCategory::shop, 200, 40);
-    uninvented.push_back(SceneryItem(7));
-    uninvented.push_back(SceneryItem(8));
-
-    const auto tree = ResearchTreeGenerate(invented, uninvented);
-    EXPECT_EQ(tree.nodes.size(), invented.size() + uninvented.size());
-    EXPECT_TRUE(ResearchTreeMatches(tree, invented, uninvented));
-    EXPECT_EQ(NodesInTab(tree, ResearchTab::scenery).size(), 2u);
-    EXPECT_TRUE(NodesInTab(tree, ResearchTab::perks).empty());
-}
-
-TEST(ResearchTreeTest, OwnedItemsFormTierZero)
-{
-    const auto invented = Rides(2, ResearchCategory::gentle);
-    const auto uninvented = Rides(5, ResearchCategory::gentle, 200, 40);
-    const auto tree = ResearchTreeGenerate(invented, uninvented);
-    for (const auto& node : tree.nodes)
+    // Up to seven vehicles of every single ride type at once.
+    for (uint16_t vehicles : { 2, 3, 4, 7 })
     {
-        const bool owned = std::find(invented.begin(), invented.end(), node.item) != invented.end();
-        EXPECT_EQ(owned, node.tier == 0);
-    }
-}
-
-TEST(ResearchTreeTest, TabWithNothingOwnedStartsWithTwoRoots)
-{
-    const auto uninvented = Rides(6, ResearchCategory::water);
-    const auto tree = ResearchTreeGenerate({}, uninvented);
-    const auto isInvented = InventedFrom({});
-    size_t roots = 0;
-    for (size_t i = 0; i < tree.nodes.size(); i++)
-    {
-        if (tree.nodes[i].tier == 0)
+        std::vector<ResearchItem> items;
+        for (uint16_t i = 0; i < vehicles; i++)
         {
-            roots++;
-            EXPECT_EQ(tree.nodes[i].parents[0], kResearchNodeNone);
-            EXPECT_TRUE(ResearchTreeIsAvailable(tree, static_cast<uint16_t>(i), isInvented));
-        }
-    }
-    EXPECT_EQ(roots, 2u);
-}
-
-TEST(ResearchTreeTest, ParentsStayInTheTabAndComeFromEarlierTiers)
-{
-    auto invented = Rides(2, ResearchCategory::rollercoaster);
-    auto uninvented = Rides(20, ResearchCategory::rollercoaster, 200, 30);
-    auto thrill = Rides(6, ResearchCategory::thrill, 300, 80);
-    auto water = Rides(4, ResearchCategory::water, 400, 100);
-    uninvented.insert(uninvented.end(), thrill.begin(), thrill.end());
-    uninvented.insert(uninvented.end(), water.begin(), water.end());
-
-    const auto tree = ResearchTreeGenerate(invented, uninvented);
-    for (const auto& node : tree.nodes)
-    {
-        if (node.tier > 0)
-        {
-            EXPECT_NE(node.parents[0], kResearchNodeNone);
-        }
-        for (auto parent : node.parents)
-        {
-            if (parent == kResearchNodeNone)
-                continue;
-            const auto& parentNode = tree.nodes[parent];
-            EXPECT_EQ(parentNode.tab, node.tab);   // self-sufficient trees
-            EXPECT_LT(parentNode.tier, node.tier); // so there are no cycles
-        }
-    }
-}
-
-TEST(ResearchTreeTest, LongTabsTaperLikeADiamond)
-{
-    const auto invented = Rides(2, ResearchCategory::rollercoaster);
-    const auto uninvented = Rides(22, ResearchCategory::rollercoaster, 200, 30);
-    const auto tree = ResearchTreeGenerate(invented, uninvented);
-
-    std::vector<int> widths;
-    for (const auto& node : tree.nodes)
-    {
-        if (widths.size() <= node.tier)
-            widths.resize(node.tier + 1, 0);
-        widths[node.tier]++;
-    }
-    EXPECT_LE(*std::max_element(widths.begin() + 1, widths.end()), 4);
-    EXPECT_EQ(widths[1], 2);
-    EXPECT_LE(widths.back(), 2);
-}
-
-TEST(ResearchTreeTest, VehicleVariantHangsUnderItsRide)
-{
-    const auto invented = Rides(1, ResearchCategory::rollercoaster);
-    std::vector<ResearchItem> uninvented = {
-        RideItem(200, 40, ResearchCategory::rollercoaster),
-        RideItem(201, 41, ResearchCategory::rollercoaster),
-        RideItem(202, 42, ResearchCategory::rollercoaster),
-        RideItem(203, 40, ResearchCategory::rollercoaster), // another vehicle for ride type 40
-    };
-    const auto tree = ResearchTreeGenerate(invented, uninvented);
-    const auto base = ResearchTreeFind(tree, uninvented[0]);
-    const auto variant = ResearchTreeFind(tree, uninvented[3]);
-    ASSERT_TRUE(base && variant);
-    EXPECT_EQ(tree.nodes[*variant].parents[0], static_cast<int16_t>(*base));
-}
-
-TEST(ResearchTreeTest, SeparatelyListedRidesDoNotGroupUnderTheirType)
-{
-    // Shops share one ride type across many different stalls: they must not all hang under the first one.
-    const auto invented = std::vector<ResearchItem>{ RideItem(100, 30, ResearchCategory::shop) };
-    std::vector<ResearchItem> uninvented;
-    for (uint16_t i = 0; i < 6; i++)
-        uninvented.push_back(RideItem(static_cast<uint16_t>(200 + i), 30, ResearchCategory::shop));
-
-    const auto tree = ResearchTreeGenerate(invented, uninvented, [](const ResearchItem&) { return false; });
-    for (const auto& node : tree.nodes)
-    {
-        for (auto parent : node.parents)
-        {
-            if (parent != kResearchNodeNone)
+            for (auto item : OneOfEach())
             {
-                EXPECT_EQ(tree.nodes[parent].tier + 1, node.tier); // geometric parents: always the tier just above
+                item.entryIndex += i;
+                items.push_back(item);
+            }
+        }
+        const auto tree = ResearchTreeGenerate({}, items, SlotOf);
+        ASSERT_EQ(tree.nodes.size(), ResearchLayoutSlots().size() + (vehicles - 1) * OneOfEach().size());
+        for (size_t i = 0; i < tree.nodes.size(); i++)
+        {
+            const auto& node = tree.nodes[i];
+            if (i >= ResearchLayoutSlots().size())
+            {
+                ASSERT_NE(node.parents[0], kResearchNodeNone);
+                EXPECT_EQ(tree.nodes[node.parents[0]].slot, node.slot);
+                EXPECT_EQ(tree.nodes[node.parents[0]].tier + 1, node.tier);
+            }
+            for (size_t j = 0; j < i; j++)
+            {
+                const auto& other = tree.nodes[j];
+                if (other.tab == node.tab && other.group == node.group && other.tier == node.tier)
+                {
+                    ASSERT_GE(std::abs(other.column - node.column), 2) << vehicles << ": " << i << " and " << j;
+                }
             }
         }
     }
+}
+
+TEST(ResearchTreeTest, AbsentRidesPassTheirRequirementsOn)
+{
+    // Corkscrew needs Looping, Hypercoaster needs Corkscrew.
+    const auto looping = Of(RIDE_TYPE_LOOPING_ROLLER_COASTER);
+    const auto corkscrew = Of(RIDE_TYPE_CORKSCREW_ROLLER_COASTER);
+    const auto hyper = Of(RIDE_TYPE_HYPERCOASTER);
+    const auto find = [](const ResearchTree& tree, const ResearchItem& item) { return *ResearchTreeFind(tree, item); };
+
+    const auto all = ResearchTreeGenerate({}, { looping, corkscrew, hyper }, SlotOf);
+    EXPECT_EQ(ResearchTreeGetState(all, find(all, hyper), InventedFrom({ looping })), ResearchNodeState::locked);
+    EXPECT_EQ(ResearchTreeGetState(all, find(all, hyper), InventedFrom({ corkscrew })), ResearchNodeState::available);
+
+    // Without the Corkscrew, the Hypercoaster needs the Looping coaster instead.
+    const auto gap = ResearchTreeGenerate({}, { looping, hyper }, SlotOf);
+    const auto missing = static_cast<uint16_t>(gap.nodes[find(gap, hyper)].parents[0]);
+    EXPECT_EQ(ResearchTreeGetState(gap, missing, InventedFrom({})), ResearchNodeState::absent);
+    EXPECT_FALSE(ResearchTreeIsAvailable(gap, missing, InventedFrom({ looping })));
+    EXPECT_EQ(ResearchTreeRequirements(gap, find(gap, hyper)), (std::vector<uint16_t>{ find(gap, looping) }));
+    EXPECT_EQ(ResearchTreeGetState(gap, find(gap, hyper), InventedFrom({})), ResearchNodeState::locked);
+    EXPECT_EQ(ResearchTreeGetState(gap, find(gap, hyper), InventedFrom({ looping })), ResearchNodeState::available);
+
+    // On its own it needs nothing.
+    const auto alone = ResearchTreeGenerate({}, { hyper }, SlotOf);
+    EXPECT_EQ(ResearchTreeGetState(alone, find(alone, hyper), InventedFrom({})), ResearchNodeState::available);
+}
+
+TEST(ResearchTreeTest, EveryParkCanBeFinished)
+{
+    // Whatever rides a park has, researching what is available always ends with everything owned.
+    const auto every = OneOfEach();
+    for (uint32_t seed = 0; seed < 50; seed++)
+    {
+        std::vector<ResearchItem> items;
+        for (size_t i = 0; i < every.size(); i++)
+        {
+            if (((i + 1) * 2654435761u * (seed + 1) >> 13) % 4 <= seed % 4)
+                items.push_back(every[i]);
+        }
+        const auto tree = ResearchTreeGenerate({}, items, SlotOf);
+        std::vector<ResearchItem> owned;
+        while (const auto next = ResearchTreeAutoPick(tree, InventedFrom(owned), [](ResearchTab) { return true; }))
+            owned.push_back(tree.nodes[*next].item);
+        EXPECT_EQ(owned.size(), items.size()) << seed;
+    }
+}
+
+TEST(ResearchTreeTest, RegenerationKeepsProgressAndChoices)
+{
+    const std::vector<ResearchItem> invented = { Of(RIDE_TYPE_MONORAIL) };
+    std::vector<ResearchItem> uninvented = { Of(RIDE_TYPE_LIFT), Of(RIDE_TYPE_CHAIRLIFT) };
+    // A tree from before the default layout: other indices, no layout version.
+    ResearchTree old;
+    for (const auto& item : { uninvented[1], invented[0], uninvented[0] })
+        old.nodes.emplace_back().item = item;
+    old.nodes[2].progress = 12345;
+    old.nodes[2].partsPaid = 1;
+    old.current = 2;
+    old.queue = { 0 };
+    EXPECT_FALSE(ResearchTreeMatches(old, invented, uninvented, SlotOf));
+
+    uninvented.push_back(Of(RIDE_TYPE_MAZE)); // and a ride is added to the park
+    const auto rebuilt = ResearchTreeRegenerate(old, invented, uninvented, SlotOf);
+    EXPECT_TRUE(ResearchTreeMatches(rebuilt, invented, uninvented, SlotOf));
+
+    const auto lift = *ResearchTreeFind(rebuilt, uninvented[0]);
+    EXPECT_EQ(rebuilt.nodes[lift].progress, 12345u);
+    EXPECT_EQ(rebuilt.nodes[lift].partsPaid, 1);
+    EXPECT_EQ(rebuilt.current, lift);
+    ASSERT_EQ(rebuilt.queue.size(), 1u);
+    EXPECT_EQ(rebuilt.nodes[rebuilt.queue[0]].item, uninvented[1]);
+}
+
+TEST(ResearchTreeTest, AutoPickTakesTheShallowestNodeInAnAllowedTab)
+{
+    const std::vector<ResearchItem> uninvented = { Of(RIDE_TYPE_MONORAIL), Of(RIDE_TYPE_LIFT), Of(RIDE_TYPE_MERRY_GO_ROUND) };
+    const auto tree = ResearchTreeGenerate({}, uninvented, SlotOf);
+    const auto isInvented = InventedFrom({});
+    const auto pick = ResearchTreeAutoPick(tree, isInvented, [](ResearchTab tab) { return tab == ResearchTab::transport; });
+    ASSERT_TRUE(pick.has_value());
+    EXPECT_EQ(tree.nodes[*pick].item, uninvented[1]); // Lift is in tier 0, Monorail in tier 1
+    EXPECT_FALSE(ResearchTreeAutoPick(tree, isInvented, [](ResearchTab tab) { return tab == ResearchTab::perks; }).has_value());
 }
 
 TEST(ResearchTreeTest, PriceRisesWithTierAndIsPaidInFourParts)
@@ -223,77 +303,6 @@ TEST(ResearchTreeTest, PriceRisesWithTierAndIsPaidInFourParts)
     EXPECT_EQ(ResearchNodePartThreshold(3), kResearchNodeDuration * 4 / 5);
     for (uint8_t part = 0; part + 1 < kResearchPriceParts; part++)
         EXPECT_LT(ResearchNodePartThreshold(part), ResearchNodePartThreshold(part + 1));
-}
-
-TEST(ResearchTreeTest, ChildIsLockedUntilEveryParentIsOwned)
-{
-    const auto invented = Rides(2, ResearchCategory::rollercoaster);
-    const auto uninvented = Rides(10, ResearchCategory::rollercoaster, 200, 30);
-    const auto tree = ResearchTreeGenerate(invented, uninvented);
-
-    std::vector<ResearchItem> owned = invented;
-    for (size_t i = 0; i < tree.nodes.size(); i++)
-    {
-        const auto& node = tree.nodes[i];
-        if (node.tier != 2)
-            continue;
-        EXPECT_EQ(ResearchTreeGetState(tree, static_cast<uint16_t>(i), InventedFrom(owned)), ResearchNodeState::locked);
-        auto withParents = owned;
-        for (auto parent : node.parents)
-        {
-            if (parent != kResearchNodeNone)
-                withParents.push_back(tree.nodes[parent].item);
-        }
-        EXPECT_EQ(
-            ResearchTreeGetState(tree, static_cast<uint16_t>(i), InventedFrom(withParents)), ResearchNodeState::available);
-    }
-}
-
-TEST(ResearchTreeTest, RegenerationKeepsProgressAndChoices)
-{
-    const auto invented = Rides(2, ResearchCategory::transport);
-    auto uninvented = Rides(6, ResearchCategory::transport, 200, 30);
-    auto tree = ResearchTreeGenerate(invented, uninvented);
-
-    const auto first = *ResearchTreeFind(tree, uninvented[0]);
-    const auto second = *ResearchTreeFind(tree, uninvented[1]);
-    tree.nodes[first].progress = 12345;
-    tree.nodes[first].partsPaid = 1;
-    tree.current = first;
-    tree.queue = { second };
-
-    // An object is added to the park: the tree is rebuilt, but nothing the player did is lost.
-    uninvented.push_back(RideItem(300, 99, ResearchCategory::transport));
-    EXPECT_FALSE(ResearchTreeMatches(tree, invented, uninvented));
-    const auto rebuilt = ResearchTreeRegenerate(tree, invented, uninvented);
-    EXPECT_TRUE(ResearchTreeMatches(rebuilt, invented, uninvented));
-
-    const auto newFirst = *ResearchTreeFind(rebuilt, uninvented[0]);
-    EXPECT_EQ(rebuilt.nodes[newFirst].progress, 12345u);
-    EXPECT_EQ(rebuilt.nodes[newFirst].partsPaid, 1);
-    EXPECT_EQ(rebuilt.current, newFirst);
-    ASSERT_EQ(rebuilt.queue.size(), 1u);
-    EXPECT_EQ(rebuilt.nodes[rebuilt.queue[0]].item, uninvented[1]);
-}
-
-TEST(ResearchTreeTest, AutoPickTakesTheShallowestNodeInAnAllowedTab)
-{
-    const auto invented = Rides(1, ResearchCategory::rollercoaster);
-    auto uninvented = Rides(8, ResearchCategory::rollercoaster, 200, 30);
-    auto shops = Rides(3, ResearchCategory::shop, 300, 80);
-    uninvented.insert(uninvented.end(), shops.begin(), shops.end());
-    const auto tree = ResearchTreeGenerate(invented, uninvented);
-    const auto isInvented = InventedFrom(invented);
-
-    const auto coasters = ResearchTreeAutoPick(
-        tree, isInvented, [](ResearchTab tab) { return tab == ResearchTab::rollerCoasters; });
-    ASSERT_TRUE(coasters.has_value());
-    EXPECT_EQ(tree.nodes[*coasters].tab, ResearchTab::rollerCoasters);
-    EXPECT_EQ(tree.nodes[*coasters].tier, 1);
-    EXPECT_TRUE(ResearchTreeIsAvailable(tree, *coasters, isInvented));
-
-    const auto nothing = ResearchTreeAutoPick(tree, isInvented, [](ResearchTab tab) { return tab == ResearchTab::perks; });
-    EXPECT_FALSE(nothing.has_value());
 }
 
 TEST(ResearchTreeTest, PruningTheQueueDropsEverythingQueuedUnderARemovedNode)

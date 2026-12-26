@@ -10,9 +10,12 @@
 #include "ResearchTree.h"
 
 #include "../core/EnumUtils.hpp"
+#include "ResearchTreeLayout.h"
 
 #include <algorithm>
 #include <cstdlib>
+#include <limits>
+#include <map>
 
 ResearchTab ResearchTabFromCategory(ResearchCategory category)
 {
@@ -25,8 +28,9 @@ ResearchTab ResearchTabFromCategory(ResearchCategory category)
         case ResearchCategory::gentle:
             return ResearchTab::gentle;
         case ResearchCategory::thrill:
+            return ResearchTab::thrill;
         case ResearchCategory::water:
-            return ResearchTab::thrillAndWater;
+            return ResearchTab::water;
         case ResearchCategory::shop:
             return ResearchTab::shops;
         case ResearchCategory::sceneryGroup:
@@ -56,166 +60,157 @@ uint32_t ResearchNodePartThreshold(uint8_t part)
     return static_cast<uint32_t>(static_cast<uint64_t>(kResearchNodeDuration) * (part + 1) / (kResearchPriceParts + 1));
 }
 
-// Tier widths after tier 0: grow 2, 3, 4, stay at 4, and taper 3, 2 at the end of long tabs, like a diamond.
-static std::vector<uint8_t> DiamondWidths(size_t count)
+// Extra vehicles stand three abreast under their ride; more go into further tiers below those.
+static constexpr int32_t kExtrasPerTier = 3;
+
+// Positions of one group's cards while extra vehicles are fitted in between them.
+struct Placement
 {
-    std::vector<uint8_t> widths;
-    if (count == 0)
-        return widths;
+    size_t node{};
+    int32_t tier{};
+    int32_t column{};
+};
 
-    const bool taper = count >= 14;
-    size_t body = taper ? count - 5 : count;
-    uint8_t width = 2;
-    while (body > 0)
-    {
-        const auto take = static_cast<uint8_t>(std::min<size_t>(width, body));
-        widths.push_back(take);
-        body -= take;
-        width = std::min<uint8_t>(width + 1, 4);
-    }
-    if (taper)
-    {
-        widths.push_back(3);
-        widths.push_back(2);
-    }
-    return widths;
-}
-
-static void AssignColumns(std::vector<ResearchNode>& nodes, const std::vector<size_t>& tabNodes)
+static bool IsFree(
+    const std::vector<Placement>& placed, const std::vector<ResearchNode>& nodes, int32_t tier, int32_t column)
 {
-    // Centre every tier within the tab's widest tier; columns are in half slots so merges can sit between parents.
-    std::vector<uint8_t> widths;
-    for (auto index : tabNodes)
+    for (const auto& other : placed)
     {
-        const auto tier = nodes[index].tier;
-        if (widths.size() <= tier)
-            widths.resize(tier + 1, 0);
-        widths[tier]++;
-    }
-    const uint8_t maxWidth = widths.empty() ? 0 : *std::max_element(widths.begin(), widths.end());
-    std::vector<uint8_t> placed(widths.size(), 0);
-    for (auto index : tabNodes)
-    {
-        auto& node = nodes[index];
-        node.column = static_cast<uint8_t>((maxWidth - widths[node.tier]) + 2 * placed[node.tier]);
-        placed[node.tier]++;
-    }
-}
+        if (other.tier == tier && std::abs(other.column - column) < 2)
+            return false;
 
-static void ConnectParents(std::vector<ResearchNode>& nodes, const std::vector<size_t>& tabNodes)
-{
-    for (auto index : tabNodes)
-    {
-        auto& node = nodes[index];
-        if (node.tier == 0 || node.parents[0] != kResearchNodeNone)
-            continue;
-
-        // Candidates: the tier above, nearest column first.
-        std::vector<size_t> above;
-        for (auto other : tabNodes)
+        // Lines from a parent run straight down through the tiers in between.
+        for (auto parentIndex : nodes[other.node].parents)
         {
-            if (nodes[other].tier + 1 == node.tier)
-                above.push_back(other);
+            if (parentIndex == kResearchNodeNone)
+                continue;
+            for (const auto& parent : placed)
+            {
+                if (parent.node == static_cast<size_t>(parentIndex) && parent.tier < tier && tier < other.tier
+                    && parent.column == column)
+                    return false;
+            }
         }
-        std::stable_sort(above.begin(), above.end(), [&](size_t a, size_t b) {
-            return std::abs(nodes[a].column - node.column) < std::abs(nodes[b].column - node.column);
-        });
-        if (above.empty())
-            continue;
+    }
+    return true;
+}
 
-        node.parents[0] = static_cast<int16_t>(above[0]);
-        // Within half a slot on both sides: a merge of the two nodes above.
-        if (above.size() > 1 && std::abs(nodes[above[1]].column - node.column) <= 1
-            && std::abs(nodes[above[0]].column - node.column) <= 1)
+// Finds room for a ride's extra vehicles in the tiers below it, as near as possible, and moves everything to the right
+// of the ride along when there is none.
+static void PlaceExtras(
+    std::vector<Placement>& placed, std::vector<ResearchNode>& nodes, size_t base, const std::vector<size_t>& extras)
+{
+    const auto perTier = std::min(kExtrasPerTier, static_cast<int32_t>(extras.size()));
+    const auto baseAt = *std::find_if(placed.begin(), placed.end(), [&](const auto& p) { return p.node == base; });
+    const auto fits = [&](const std::vector<Placement>& cards, int32_t left) {
+        for (int32_t i = 0; i < static_cast<int32_t>(extras.size()); i++)
         {
-            node.parents[1] = static_cast<int16_t>(above[1]);
-            if (node.parents[1] < node.parents[0])
-                std::swap(node.parents[0], node.parents[1]);
+            if (!IsFree(cards, nodes, baseAt.tier + 1 + i / perTier, left + 2 * (i % perTier)))
+                return false;
+        }
+        return true;
+    };
+
+    const int32_t centred = baseAt.column - (perTier - 1);
+    for (int32_t shift = 0;; shift++)
+    {
+        auto cards = placed;
+        for (auto& card : cards)
+        {
+            if (card.column > baseAt.column)
+                card.column += shift;
+        }
+        for (int32_t distance = 0; distance <= perTier + 1; distance++)
+        {
+            for (auto left : { centred + distance, centred - distance })
+            {
+                if (!fits(cards, left))
+                    continue;
+                for (int32_t i = 0; i < static_cast<int32_t>(extras.size()); i++)
+                {
+                    const auto parent = i < perTier ? base : extras[i - perTier];
+                    nodes[extras[i]].parents[0] = static_cast<int16_t>(parent);
+                    cards.push_back({ extras[i], baseAt.tier + 1 + i / perTier, left + 2 * (i % perTier) });
+                }
+                placed = std::move(cards);
+                return;
+            }
         }
     }
 }
 
 ResearchTree ResearchTreeGenerate(
-    const std::vector<ResearchItem>& invented, const std::vector<ResearchItem>& uninvented,
-    const ResearchGroupsWithBaseFunc& groupsWithBase)
+    const std::vector<ResearchItem>& invented, const std::vector<ResearchItem>& uninvented, const ResearchSlotFunc& slotOf)
 {
     ResearchTree tree;
-    for (auto tabValue = 0; tabValue < EnumValue(ResearchTab::count); tabValue++)
+    tree.layoutVersion = kResearchLayoutVersion;
+
+    // Every slot is a node, so node indices of the default layout equal slot indices.
+    const auto slots = ResearchLayoutSlots();
+    std::map<std::pair<ResearchTab, uint8_t>, std::vector<Placement>> groups;
+    for (size_t i = 0; i < slots.size(); i++)
     {
-        const auto tab = static_cast<ResearchTab>(tabValue);
-        std::vector<size_t> tabNodes;
+        const auto& slot = slots[i];
+        auto& node = tree.nodes.emplace_back();
+        node.tab = slot.tab;
+        node.group = slot.group;
+        node.slot = static_cast<int16_t>(i);
+        node.parents = slot.parents;
+        groups[{ slot.tab, slot.group }].push_back({ i, slot.tier, slot.column });
+    }
 
-        // Tier 0: what the scenario starts with.
-        for (const auto& item : invented)
+    std::map<size_t, std::vector<size_t>> extras; // by slot
+    std::vector<size_t> loose;
+    for (const auto* list : { &invented, &uninvented })
+    {
+        for (const auto& item : *list)
         {
-            if (ResearchTabFromCategory(item.category) != tab)
+            const auto slot = slotOf(item);
+            if (slot == kResearchSlotAlwaysOwned)
                 continue;
-            ResearchNode node;
+            if (slot >= 0 && tree.nodes[slot].item.isNull())
+            {
+                tree.nodes[slot].item = item;
+                continue;
+            }
+
+            auto& node = tree.nodes.emplace_back();
             node.item = item;
-            node.tab = tab;
-            node.tier = 0;
-            tabNodes.push_back(tree.nodes.size());
-            tree.nodes.push_back(node);
+            node.slot = slot;
+            node.tab = slot >= 0 ? slots[slot].tab : ResearchTabFromCategory(item.category);
+            // Items the layout has no place for (custom scenery) stand on their own in the tab's last group.
+            node.group = slot >= 0 ? slots[slot].group : ResearchLayoutGroupCount(node.tab) - 1;
+            if (slot >= 0)
+                extras[slot].push_back(tree.nodes.size() - 1);
+            else
+                loose.push_back(tree.nodes.size() - 1);
         }
+    }
 
-        std::vector<ResearchItem> open;
-        for (const auto& item : uninvented)
+    for (const auto& [slot, nodes] : extras)
+    {
+        const auto& node = tree.nodes[slot];
+        PlaceExtras(groups[{ node.tab, node.group }], tree.nodes, slot, nodes);
+    }
+    for (auto index : loose)
+    {
+        auto& placed = groups[{ tree.nodes[index].tab, tree.nodes[index].group }];
+        int32_t column = 0;
+        while (!IsFree(placed, tree.nodes, 1, column))
+            column++;
+        placed.push_back({ index, 1, column });
+    }
+
+    for (const auto& [key, placed] : groups)
+    {
+        int32_t left = std::numeric_limits<int32_t>::max();
+        for (const auto& card : placed)
+            left = std::min(left, card.column);
+        for (const auto& card : placed)
         {
-            if (ResearchTabFromCategory(item.category) == tab)
-                open.push_back(item);
+            tree.nodes[card.node].tier = static_cast<uint8_t>(card.tier);
+            tree.nodes[card.node].column = static_cast<uint8_t>(card.column - left);
         }
-
-        // A tab with nothing owned starts with its first one or two items as roots.
-        size_t next = 0;
-        if (tabNodes.empty())
-        {
-            for (; next < std::min<size_t>(2, open.size()); next++)
-            {
-                ResearchNode node;
-                node.item = open[next];
-                node.tab = tab;
-                node.tier = 0;
-                tabNodes.push_back(tree.nodes.size());
-                tree.nodes.push_back(node);
-            }
-        }
-
-        const auto widths = DiamondWidths(open.size() - next);
-        uint8_t tier = 1;
-        size_t inTier = 0;
-        for (; next < open.size(); next++)
-        {
-            ResearchNode node;
-            node.item = open[next];
-            node.tab = tab;
-            node.tier = tier;
-
-            // A vehicle of a ride that already has a node in an earlier tier hangs directly under it.
-            if (node.item.type == OpenRCT2::Research::EntryType::ride && (!groupsWithBase || groupsWithBase(node.item)))
-            {
-                for (auto other : tabNodes)
-                {
-                    const auto& base = tree.nodes[other];
-                    if (base.tier < tier && base.item.type == OpenRCT2::Research::EntryType::ride
-                        && base.item.baseRideType == node.item.baseRideType && (!groupsWithBase || groupsWithBase(base.item)))
-                    {
-                        node.parents[0] = static_cast<int16_t>(other);
-                        break;
-                    }
-                }
-            }
-
-            tabNodes.push_back(tree.nodes.size());
-            tree.nodes.push_back(node);
-            if (++inTier >= widths[tier - 1])
-            {
-                inTier = 0;
-                tier++;
-            }
-        }
-
-        AssignColumns(tree.nodes, tabNodes);
-        ConnectParents(tree.nodes, tabNodes);
     }
     return tree;
 }
@@ -231,28 +226,38 @@ std::optional<uint16_t> ResearchTreeFind(const ResearchTree& tree, const Researc
 }
 
 bool ResearchTreeMatches(
-    const ResearchTree& tree, const std::vector<ResearchItem>& invented, const std::vector<ResearchItem>& uninvented)
+    const ResearchTree& tree, const std::vector<ResearchItem>& invented, const std::vector<ResearchItem>& uninvented,
+    const ResearchSlotFunc& slotOf)
 {
-    if (tree.nodes.size() != invented.size() + uninvented.size())
+    if (tree.layoutVersion != kResearchLayoutVersion)
         return false;
+
+    size_t count = 0;
     for (const auto* list : { &invented, &uninvented })
     {
         for (const auto& item : *list)
         {
+            if (slotOf(item) == kResearchSlotAlwaysOwned)
+                continue;
             if (!ResearchTreeFind(tree, item).has_value())
                 return false;
+            count++;
         }
     }
-    return true;
+    const auto present = std::count_if(
+        tree.nodes.begin(), tree.nodes.end(), [](const ResearchNode& node) { return !node.item.isNull(); });
+    return count == static_cast<size_t>(present);
 }
 
 ResearchTree ResearchTreeRegenerate(
     const ResearchTree& previous, const std::vector<ResearchItem>& invented, const std::vector<ResearchItem>& uninvented,
-    const ResearchGroupsWithBaseFunc& groupsWithBase)
+    const ResearchSlotFunc& slotOf)
 {
-    auto tree = ResearchTreeGenerate(invented, uninvented, groupsWithBase);
+    auto tree = ResearchTreeGenerate(invented, uninvented, slotOf);
     for (auto& node : tree.nodes)
     {
+        if (node.item.isNull())
+            continue;
         if (auto old = ResearchTreeFind(previous, node.item))
         {
             node.progress = previous.nodes[*old].progress;
@@ -260,7 +265,7 @@ ResearchTree ResearchTreeRegenerate(
         }
     }
     const auto remap = [&](uint16_t oldIndex) -> std::optional<uint16_t> {
-        if (oldIndex >= previous.nodes.size())
+        if (oldIndex >= previous.nodes.size() || previous.nodes[oldIndex].item.isNull())
             return std::nullopt;
         return ResearchTreeFind(tree, previous.nodes[oldIndex].item);
     };
@@ -274,23 +279,40 @@ ResearchTree ResearchTreeRegenerate(
     return tree;
 }
 
+static void AddRequirements(const ResearchTree& tree, uint16_t index, std::vector<uint16_t>& requirements)
+{
+    for (auto parent : tree.nodes[index].parents)
+    {
+        if (parent == kResearchNodeNone)
+            continue;
+        const auto parentIndex = static_cast<uint16_t>(parent);
+        // Parents are always in an earlier tier (checked when loading), so this ends at the tree's first tiers.
+        if (tree.nodes[parentIndex].item.isNull())
+            AddRequirements(tree, parentIndex, requirements);
+        else if (std::find(requirements.begin(), requirements.end(), parentIndex) == requirements.end())
+            requirements.push_back(parentIndex);
+    }
+}
+
+std::vector<uint16_t> ResearchTreeRequirements(const ResearchTree& tree, uint16_t index)
+{
+    std::vector<uint16_t> requirements;
+    AddRequirements(tree, index, requirements);
+    return requirements;
+}
+
 bool ResearchTreeIsAvailable(const ResearchTree& tree, uint16_t index, const ResearchIsInventedFunc& isInvented)
 {
-    if (index >= tree.nodes.size())
+    if (index >= tree.nodes.size() || tree.nodes[index].item.isNull() || isInvented(tree.nodes[index].item))
         return false;
-    const auto& node = tree.nodes[index];
-    if (isInvented(node.item))
-        return false;
-    for (auto parent : node.parents)
-    {
-        if (parent != kResearchNodeNone && !isInvented(tree.nodes[parent].item))
-            return false;
-    }
-    return true;
+    const auto requirements = ResearchTreeRequirements(tree, index);
+    return std::all_of(requirements.begin(), requirements.end(), [&](uint16_t r) { return isInvented(tree.nodes[r].item); });
 }
 
 ResearchNodeState ResearchTreeGetState(const ResearchTree& tree, uint16_t index, const ResearchIsInventedFunc& isInvented)
 {
+    if (tree.nodes[index].item.isNull())
+        return ResearchNodeState::absent;
     if (isInvented(tree.nodes[index].item))
         return ResearchNodeState::owned;
     if (tree.current == index)
@@ -313,15 +335,11 @@ void ResearchTreePruneQueue(ResearchTree& tree, const ResearchIsInventedFunc& is
     };
     for (auto index : tree.queue)
     {
-        if (index >= tree.nodes.size() || isInvented(tree.nodes[index].item) || tree.current == index)
+        if (index >= tree.nodes.size() || tree.nodes[index].item.isNull() || isInvented(tree.nodes[index].item)
+            || tree.current == index)
             continue;
-        bool reachable = true;
-        for (auto parent : tree.nodes[index].parents)
-        {
-            if (parent != kResearchNodeNone && !isReached(static_cast<uint16_t>(parent)))
-                reachable = false;
-        }
-        if (reachable)
+        const auto requirements = ResearchTreeRequirements(tree, index);
+        if (std::all_of(requirements.begin(), requirements.end(), isReached))
             kept.push_back(index);
     }
     tree.queue = std::move(kept);

@@ -338,6 +338,7 @@
     <ClInclude Include="management\NewsItem.h" />
     <ClInclude Include="management\Research.h" />
     <ClInclude Include="management\ResearchTree.h" />
+    <ClInclude Include="management\ResearchTreeLayout.h" />
     <ClInclude Include="math\Trigonometry.hpp" />
     <ClInclude Include="network\DiscordService.h" />
     <ClInclude Include="network\Network.h" />
@@ -985,6 +986,7 @@
     <ClCompile Include="management\NewsItem.cpp" />
     <ClCompile Include="management\Research.cpp" />
     <ClCompile Include="management\ResearchTree.cpp" />
+    <ClCompile Include="management\ResearchTreeLayout.cpp" />
     <ClCompile Include="network\DiscordService.cpp" />
     <ClCompile Include="network\NetworkAction.cpp" />
     <ClCompile Include="network\NetworkBase.cpp" />

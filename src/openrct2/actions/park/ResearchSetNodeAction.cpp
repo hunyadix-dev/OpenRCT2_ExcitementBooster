@@ -51,22 +51,18 @@ namespace OpenRCT2::GameActions
             != gameState.researchItemsInvented.end();
     }
 
-    // A node can be queued when each parent is owned, being researched, or queued before it.
+    // A node can be queued when everything it requires is owned, being researched, or queued before it.
     static bool CanQueue(const GameState_t& gameState, const ResearchTree& tree, uint16_t index)
     {
         const auto& node = tree.nodes[index];
-        if (IsInvented(gameState, node.item) || tree.current == index || ResearchTreeQueuePosition(tree, index) != 0)
+        if (node.item.isNull() || IsInvented(gameState, node.item) || tree.current == index
+            || ResearchTreeQueuePosition(tree, index) != 0)
             return false;
-        for (auto parent : node.parents)
-        {
-            if (parent == kResearchNodeNone)
-                continue;
-            const auto parentIndex = static_cast<uint16_t>(parent);
-            if (!IsInvented(gameState, tree.nodes[parentIndex].item) && tree.current != parentIndex
-                && ResearchTreeQueuePosition(tree, parentIndex) == 0)
-                return false;
-        }
-        return true;
+        const auto requirements = ResearchTreeRequirements(tree, index);
+        return std::all_of(requirements.begin(), requirements.end(), [&](uint16_t required) {
+            return IsInvented(gameState, tree.nodes[required].item) || tree.current == required
+                || ResearchTreeQueuePosition(tree, required) != 0;
+        });
     }
 
     Result ResearchSetNodeAction::Query(GameState_t& gameState, Park::ParkData& park) const

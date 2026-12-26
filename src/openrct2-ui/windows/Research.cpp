@@ -9,9 +9,10 @@
 
 #include <algorithm>
 #include <cmath>
-#include <iterator>
 #include <limits>
 #include <map>
+#include <string>
+#include <iterator>
 #include <openrct2-ui/interface/Widget.h>
 #include <openrct2-ui/interface/Window.h>
 #include <openrct2-ui/widget/CheckboxWidget.h>
@@ -24,6 +25,7 @@
 #include <openrct2/actions/GameActionRunner.h>
 #include <openrct2/actions/park/ParkSetResearchFundingAction.h>
 #include <openrct2/actions/park/ResearchSetNodeAction.h>
+#include <openrct2/config/Config.h>
 #include <openrct2/drawing/Drawing.Sprite.h>
 #include <openrct2/drawing/Drawing.String.h>
 #include <openrct2/drawing/Drawing.h>
@@ -36,28 +38,30 @@
 #include <openrct2/drawing/X8DrawingEngine.h>
 #include <openrct2/localisation/Formatter.h>
 #include <openrct2/localisation/Language.h>
-#include <openrct2/localisation/Localisation.Date.h>
 #include <openrct2/localisation/LocalisationService.h>
+#include <openrct2/localisation/Localisation.Date.h>
 #include <openrct2/management/Finance.h>
 #include <openrct2/management/NewsItem.h>
 #include <openrct2/management/Research.h>
 #include <openrct2/management/ResearchTree.h>
+#include <openrct2/management/ResearchTreeLayout.h>
 #include <openrct2/object/ObjectEntryManager.h>
 #include <openrct2/object/ObjectManager.h>
+#include <openrct2/object/ObjectRepository.h>
 #include <openrct2/object/RideObject.h>
 #include <openrct2/object/SceneryGroupEntry.h>
+#include <openrct2/object/SceneryGroupObject.h>
 #include <openrct2/ride/Ride.h>
 #include <openrct2/ride/RideData.h>
 #include <openrct2/ui/WindowManager.h>
 #include <openrct2/world/Park.h>
 #include <openrct2/world/Scenery.h>
-#include <string>
 
 using namespace OpenRCT2::Drawing;
 
 namespace OpenRCT2::Ui::Windows
 {
-    static constexpr ScreenSize kWindowSizeTree = { 860, 540 };
+    static constexpr ScreenSize kWindowSizeTree = { 1040, 640 };
     static constexpr ScreenSize kWindowSizeTreeMin = { 600, 440 };
     static constexpr ScreenSize kWindowSizeTreeMax = { 1600, 1200 };
     static constexpr ScreenSize kWindowSizeDevelopment = { 300, 196 };
@@ -101,26 +105,31 @@ namespace OpenRCT2::Ui::Windows
 
         WIDX_TREE_TAB_1 = WIDX_CURRENTLY_IN_DEVELOPMENT_GROUP,
         WIDX_TREE_TAB_LAST = WIDX_TREE_TAB_1 + EnumValue(ResearchTab::count) - 1,
+        WIDX_TREE_GROUP_1,
+        WIDX_TREE_GROUP_LAST = WIDX_TREE_GROUP_1 + kResearchMaxGroups - 1,
         WIDX_TREE_LANES,
         WIDX_TREE_RESEARCH,
         WIDX_TREE_QUEUE,
+        WIDX_TREE_SHOW_ABSENT,
     };
 
     // Tree page geometry.
     static constexpr int32_t kPageTabWidth = 31;
     static constexpr int32_t kTreeTabsLeft = 3 + kPageTabWidth * WINDOW_RESEARCH_PAGE_COUNT + 14;
-    static constexpr int32_t kTreeTabGap = 4;
     static constexpr int32_t kTreePageTop = 43;
     static constexpr int32_t kTreeLabelBand = 12;
     static constexpr int32_t kTreeContentTop = kTreePageTop + kTreeLabelBand + 3;
     static constexpr int32_t kDetailWidth = 224;
+    static constexpr int32_t kGroupStripHeight = 28; // the submenu of tabs with several groups, and the gap below it
 
-    static constexpr int32_t kLaneHeight = 116;
+    static constexpr int32_t kLaneHeight = 120;
     static constexpr int32_t kGutterWidth = 50;
     static constexpr int32_t kHalfSlot = 47;
     static constexpr int32_t kCardSize = 76; // a 72 pixel picture (the build panel's, averaged down) in a 2 pixel frame
     static constexpr int32_t kBadgeRadius = 8;
-    static constexpr int32_t kCardTop = 6;
+    // Centred in the lane, but a little higher: the name below makes an exactly centred card look too low.
+    static constexpr int32_t kCardTop = (kLaneHeight - kCardSize) / 2 - 2;
+    static constexpr int32_t kElbowRise = 11; // from a card up to where the lines to it turn
     static constexpr int32_t kLanePadding = 10;
 
 #pragma region Widgets
@@ -132,18 +141,29 @@ namespace OpenRCT2::Ui::Windows
         Widgets::Tab({  3,  17},                                                                                STR_RESEARCH_TREE_TIP           ),
         Widgets::Tab({ 34,  17},                                                                                STR_RESEARCH_AND_DEVELOPMENT_TIP),
         Widgets::Tab({ 65,  17},                                                                                STR_RESEARCH_AUTO_PICK_TAB_TIP  ),
-        // Category tabs: drawn by the window (one is double width), positioned in onPrepareDraw.
+        // Category tabs: drawn by the window, sized and positioned in onPrepareDraw.
         makeWidget({  0,  17}, { 31, 27}, WidgetType::custom, WindowColour::secondary, kWidgetContentEmpty, STR_RESEARCH_TAB_TRANSPORT_TIP   ),
         makeWidget({  0,  17}, { 31, 27}, WidgetType::custom, WindowColour::secondary, kWidgetContentEmpty, STR_RESEARCH_TAB_COASTERS_TIP    ),
         makeWidget({  0,  17}, { 31, 27}, WidgetType::custom, WindowColour::secondary, kWidgetContentEmpty, STR_RESEARCH_TAB_GENTLE_TIP      ),
-        makeWidget({  0,  17}, { 62, 27}, WidgetType::custom, WindowColour::secondary, kWidgetContentEmpty, STR_RESEARCH_TAB_THRILL_WATER_TIP),
+        makeWidget({  0,  17}, { 31, 27}, WidgetType::custom, WindowColour::secondary, kWidgetContentEmpty, STR_RESEARCH_TAB_THRILL_TIP      ),
+        makeWidget({  0,  17}, { 31, 27}, WidgetType::custom, WindowColour::secondary, kWidgetContentEmpty, STR_RESEARCH_TAB_WATER_TIP       ),
         makeWidget({  0,  17}, { 31, 27}, WidgetType::custom, WindowColour::secondary, kWidgetContentEmpty, STR_RESEARCH_TAB_SHOPS_TIP       ),
         makeWidget({  0,  17}, { 31, 27}, WidgetType::custom, WindowColour::secondary, kWidgetContentEmpty, STR_RESEARCH_TAB_SCENERY_TIP     ),
         makeWidget({  0,  17}, { 31, 27}, WidgetType::custom, WindowColour::secondary, kWidgetContentEmpty, STR_RESEARCH_TAB_PERKS_TIP       ),
+        // The submenu strip: as many buttons as the open tab has groups.
+        makeWidget({  0, kTreeContentTop}, { 80, 24}, WidgetType::custom, WindowColour::secondary),
+        makeWidget({  0, kTreeContentTop}, { 80, 24}, WidgetType::custom, WindowColour::secondary),
+        makeWidget({  0, kTreeContentTop}, { 80, 24}, WidgetType::custom, WindowColour::secondary),
+        makeWidget({  0, kTreeContentTop}, { 80, 24}, WidgetType::custom, WindowColour::secondary),
+        makeWidget({  0, kTreeContentTop}, { 80, 24}, WidgetType::custom, WindowColour::secondary),
+        makeWidget({  0, kTreeContentTop}, { 80, 24}, WidgetType::custom, WindowColour::secondary),
+        makeWidget({  0, kTreeContentTop}, { 80, 24}, WidgetType::custom, WindowColour::secondary),
         makeWidget({  3, kTreeContentTop}, {400, 300}, WidgetType::scroll, WindowColour::secondary, SCROLL_BOTH),
         makeWidget({  0,   0}, { 98, 16}, WidgetType::custom, WindowColour::secondary, STR_RESEARCH_BUTTON,       STR_RESEARCH_BUTTON_TIP      ),
-        makeWidget({  0,   0}, { 98, 16}, WidgetType::custom, WindowColour::secondary, STR_RESEARCH_QUEUE_BUTTON, STR_RESEARCH_QUEUE_BUTTON_TIP)
+        makeWidget({  0,   0}, { 98, 16}, WidgetType::custom, WindowColour::secondary, STR_RESEARCH_QUEUE_BUTTON, STR_RESEARCH_QUEUE_BUTTON_TIP),
+        Widgets::Checkbox({  0,   0}, {200, 12}, WindowColour::secondary, STR_RESEARCH_SHOW_ABSENT, STR_RESEARCH_SHOW_ABSENT_TIP)
     );
+    static_assert(kResearchMaxGroups == 7, "One submenu widget per group.");
 
     static constexpr auto window_research_development_widgets = makeWidgets(
         makeWindowShim(STR_RESEARCH_AND_DEVELOPMENT, kWindowSizeDevelopment),
@@ -201,19 +221,35 @@ namespace OpenRCT2::Ui::Windows
     struct TreeTabInfo
     {
         ImageIndex sprite;
-        ImageIndex secondSprite; // the double tab's second face
         StringId label;
         int32_t animationLoops;
         int32_t animationDivisor;
+        std::array<StringId, kResearchMaxGroups> groups{}; // the submenu, in layout order; empty for tabs without one
     };
     static constexpr TreeTabInfo kTreeTabs[] = {
-        { SPR_TAB_RIDES_TRANSPORT_0, kImageIndexUndefined, STR_RESEARCH_TAB_TRANSPORT, 20, 4 },
-        { SPR_TAB_RIDES_ROLLER_COASTERS_0, kImageIndexUndefined, STR_RESEARCH_TAB_COASTERS, 10, 2 },
-        { SPR_TAB_RIDES_GENTLE_0, kImageIndexUndefined, STR_RESEARCH_TAB_GENTLE, 32, 8 },
-        { SPR_TAB_RIDES_THRILL_0, SPR_TAB_RIDES_WATER_0, STR_RESEARCH_TAB_THRILL_WATER, 72, 4 },
-        { SPR_TAB_RIDES_SHOP_0, kImageIndexUndefined, STR_RESEARCH_TAB_SHOPS, 28, 4 },
-        { SPR_TAB_SCENERY_TREES, kImageIndexUndefined, STR_RESEARCH_TAB_SCENERY, 1, 1 },
-        { SPR_TAB_WRENCH_0, kImageIndexUndefined, STR_RESEARCH_TAB_PERKS, 32, 2 },
+        { SPR_TAB_RIDES_TRANSPORT_0, STR_RESEARCH_TAB_TRANSPORT, 20, 4 },
+        { SPR_TAB_RIDES_ROLLER_COASTERS_0,
+          STR_RESEARCH_TAB_COASTERS,
+          10,
+          2,
+          { STR_RESEARCH_GROUP_COASTERS_0, STR_RESEARCH_GROUP_COASTERS_1, STR_RESEARCH_GROUP_COASTERS_2,
+            STR_RESEARCH_GROUP_COASTERS_3, STR_RESEARCH_GROUP_COASTERS_4, STR_RESEARCH_GROUP_COASTERS_5 } },
+        { SPR_TAB_RIDES_GENTLE_0, STR_RESEARCH_TAB_GENTLE, 32, 8 },
+        { SPR_TAB_RIDES_THRILL_0, STR_RESEARCH_TAB_THRILL, 72, 4 },
+        { SPR_TAB_RIDES_WATER_0, STR_RESEARCH_TAB_WATER, 24, 4 },
+        { SPR_TAB_RIDES_SHOP_0,
+          STR_RESEARCH_TAB_SHOPS,
+          28,
+          4,
+          { STR_RESEARCH_GROUP_SHOPS_0, STR_RESEARCH_GROUP_SHOPS_1, STR_RESEARCH_GROUP_SHOPS_2, STR_RESEARCH_GROUP_SHOPS_3,
+            STR_RESEARCH_GROUP_SHOPS_4, STR_RESEARCH_GROUP_SHOPS_5, STR_RESEARCH_GROUP_SHOPS_6 } },
+        { SPR_TAB_SCENERY_TREES,
+          STR_RESEARCH_TAB_SCENERY,
+          1,
+          1,
+          { STR_RESEARCH_GROUP_SCENERY_0, STR_RESEARCH_GROUP_SCENERY_1, STR_RESEARCH_GROUP_SCENERY_2,
+            STR_RESEARCH_GROUP_SCENERY_3, STR_RESEARCH_GROUP_SCENERY_4 } },
+        { SPR_TAB_WRENCH_0, STR_RESEARCH_TAB_PERKS, 32, 2 },
     };
     static_assert(std::size(kTreeTabs) == EnumValue(ResearchTab::count));
 
@@ -228,21 +264,53 @@ namespace OpenRCT2::Ui::Windows
     };
     static constexpr PaletteIndex kQueueBadgeLater = static_cast<PaletteIndex>(20);
 
-    // The name shown for a research item: the ride type for the first of its type, the vehicle for later ones.
-    static StringId ResearchItemDisplayName(const ResearchItem& item)
+    // The name on a node's card: the ride for a place in the default trees, the vehicle for an extra one under it.
+    static std::string NodeName(const ResearchTree& tree, uint16_t index)
     {
-        if (item.type == Research::EntryType::ride && RideTypeIsValid(item.baseRideType))
+        const auto& node = tree.nodes[index];
+        const auto slots = ResearchLayoutSlots();
+        if (index < slots.size())
         {
-            const auto& rtd = GetRideTypeDescriptor(item.baseRideType);
-            if (!rtd.flags.has(RtdFlag::listVehiclesSeparately) && (item.flags & RESEARCH_ENTRY_FLAG_FIRST_OF_TYPE))
-                return rtd.Naming.Name;
+            const auto rideType = node.item.isNull() ? slots[index].rideTypes[0]
+                : node.item.type == Research::EntryType::ride ? ride_type_t{ node.item.baseRideType }
+                                                              : kRideTypeNull;
+            if (RideTypeIsValid(rideType))
+            {
+                const auto& rtd = GetRideTypeDescriptor(rideType);
+                if (!rtd.flags.has(RtdFlag::listVehiclesSeparately))
+                    return LanguageGetString(rtd.Naming.Name);
+            }
+            if (node.item.isNull())
+            {
+                const auto* object = GetContext()->GetObjectRepository().FindObject(slots[index].objects[0]);
+                return object == nullptr ? std::string{} : object->Name;
+            }
         }
-        return item.getName();
+        return LanguageGetString(node.item.getName());
+    }
+
+    // The name as short as a card needs it: under Coasters, "Corkscrew" says as much as "Corkscrew Roller Coaster". Only
+    // English names are shortened; other languages keep theirs.
+    static std::string ShortName(const ResearchTree& tree, uint16_t index)
+    {
+        auto name = NodeName(tree, index);
+        const auto tab = tree.nodes[index].tab;
+        for (const auto& [suffixTab, suffix] : { std::pair{ ResearchTab::rollerCoasters, std::string_view{ " Roller Coaster" } },
+                                                 std::pair{ ResearchTab::rollerCoasters, std::string_view{ " Coaster" } },
+                                                 std::pair{ ResearchTab::scenery, std::string_view{ " Theming" } } })
+        {
+            if (tab == suffixTab && name.ends_with(suffix))
+            {
+                name.resize(name.size() - suffix.size());
+                break;
+            }
+        }
+        return name;
     }
 
     static StringId ResearchItemDescription(const ResearchItem& item)
     {
-        if (item.type != Research::EntryType::ride)
+        if (item.isNull() || item.type != Research::EntryType::ride)
             return kStringIdNone;
         const auto* rideEntry = GetRideEntryByIndex(item.entryIndex);
         if (rideEntry == nullptr)
@@ -290,27 +358,23 @@ namespace OpenRCT2::Ui::Windows
         }
     }
 
-    // Fades a picture towards the page colour while keeping its colours: a quarter of its pixels, staggered.
-    static void DrawFade(RenderTarget& rt, int32_t l, int32_t t, int32_t r, int32_t b, PaletteIndex colour)
-    {
-        for (int32_t y = t; y <= b; y += 2)
-        {
-            for (int32_t x = l + ((y - t) / 2) % 2; x <= r; x += 2)
-                DrawRect(rt, x, y, x, y, colour);
-        }
-    }
-
-    // Dashed lines, two pixels on and two off.
+    // Dashed lines, two pixels on and two off. The dashes sit on a fixed grid, so overlapping lines stay dashed.
     static void DrawDashedH(RenderTarget& rt, int32_t l, int32_t r, int32_t y, PaletteIndex colour)
     {
-        for (int32_t x = l; x <= r; x += 4)
-            DrawRect(rt, x, y, std::min(x + 1, r), y, colour);
+        for (int32_t x = l & ~3; x <= r; x += 4)
+        {
+            if (x + 1 >= l)
+                DrawRect(rt, std::max(x, l), y, std::min(x + 1, r), y, colour);
+        }
     }
 
     static void DrawDashedV(RenderTarget& rt, int32_t x, int32_t t, int32_t b, PaletteIndex colour)
     {
-        for (int32_t y = t; y <= b; y += 4)
-            DrawRect(rt, x, y, x, std::min(y + 1, b), colour);
+        for (int32_t y = t & ~3; y <= b; y += 4)
+        {
+            if (y + 1 >= t)
+                DrawRect(rt, x, std::max(y, t), x, std::min(y + 1, b), colour);
+        }
     }
 
     // A capsule: a box whose ends are rounded off, as the label pill and the buttons are.
@@ -319,43 +383,6 @@ namespace OpenRCT2::Ui::Windows
         DrawRect(rt, l + 2, t, r - 2, b, colour);
         DrawRect(rt, l + 1, t + 1, r - 1, b - 1, colour);
         DrawRect(rt, l, t + 2, r, b - 2, colour);
-    }
-
-    // The research item's picture: the build panel's ride preview at half size, or the scenery group's icon.
-    static void DrawResearchItemPicture(RenderTarget& rt, const ResearchItem& item, const ScreenCoordsXY& pos, int32_t size)
-    {
-        if (item.type == Research::EntryType::ride)
-        {
-            auto& objMgr = GetContext()->GetObjectManager();
-            auto* rideObj = objMgr.GetLoadedObject<RideObject>(item.entryIndex);
-            if (rideObj == nullptr)
-                return;
-            const auto image = rideObj->GetPreviewImage(item.baseRideType);
-            if (image == kImageIndexUndefined)
-                return;
-
-            RenderTarget clipRT;
-            if (!ClipRenderTarget(clipRT, rt, pos, size, size))
-                return;
-            if (size < 112)
-            {
-                // The preview is 112 pixels square: draw it zoomed out, as the ride window does for small icons.
-                clipRT.zoom_level = ZoomLevel{ 1 };
-            }
-            GfxDrawSprite(clipRT, ImageId(image), { 0, 0 });
-            return;
-        }
-
-        const auto* entry = ObjectEntryManager::GetObjectEntry<SceneryGroupEntry>(item.entryIndex);
-        if (entry == nullptr)
-            return;
-        const auto image = ImageId(entry->image, Colour::darkGreen);
-        const auto* element = GfxGetG1Element(image);
-        auto offset = ScreenCoordsXY{ (size - 31) / 2, (size - 27) / 2 };
-        if (element != nullptr)
-            offset = ScreenCoordsXY{ (size - element->width) / 2 - element->xOffset,
-                                     (size - element->height) / 2 - element->yOffset };
-        GfxDrawSprite(rt, image, pos + offset);
     }
 
     // Pictures and badges drawn smoothly, the way the design deck shows them: the game can only draw sprites at full
@@ -378,8 +405,7 @@ namespace OpenRCT2::Ui::Windows
 
         static Rgb Mix(const Rgb& a, const Rgb& b, int32_t percentB)
         {
-            return { a.r + (b.r - a.r) * percentB / 100, a.g + (b.g - a.g) * percentB / 100,
-                     a.b + (b.b - a.b) * percentB / 100 };
+            return { a.r + (b.r - a.r) * percentB / 100, a.g + (b.g - a.g) * percentB / 100, a.b + (b.b - a.b) * percentB / 100 };
         }
 
         // Nearest palette entry, from the fixed part of the palette (10-229: no water or other animated colours).
@@ -458,33 +484,60 @@ namespace OpenRCT2::Ui::Windows
         {
             normal, // as it is, its edge feathered into the frame
             faded,  // locked: halfway to the page colour, still in colour
+            grey,   // not in this park
         };
 
-        // A ride's build-panel preview, averaged down to `size` pixels square.
-        static ImageId Picture(ImageIndex source, int32_t size, Look look, PaletteIndex frame, PaletteIndex page)
+        // A square picture at its original size.
+        struct Source
         {
-            const auto key = "p" + std::to_string(source) + "/" + std::to_string(size) + "/" + std::to_string(EnumValue(look))
-                + "/" + std::to_string(EnumValue(frame)) + "/" + std::to_string(EnumValue(page));
+            std::string key;
+            int32_t size{};
+            std::vector<PaletteIndex> pixels;
+        };
+
+        static constexpr int32_t kPreviewSize = 112;
+        static constexpr int32_t kIconSize = 32;
+
+        // The build panel's picture of a ride, through the panel's mask, which feathers its edge with a dither.
+        static Source RidePreview(const std::string& key, ImageIndex image)
+        {
+            Source source{ key, kPreviewSize, std::vector<PaletteIndex>(kPreviewSize * kPreviewSize, PaletteIndex::transparent) };
+            RenderTarget rt{ .bits = source.pixels.data(), .width = source.size, .height = source.size };
+            GfxDrawSpriteRawMaskedSoftware(rt, { 0, 0 }, ImageId(SPR_NEW_RIDE_MASK), ImageId(image));
+            return source;
+        }
+
+        // A scenery set's icon, centred.
+        static Source SceneryIcon(const std::string& key, ImageIndex image)
+        {
+            Source source{ key, kIconSize, std::vector<PaletteIndex>(kIconSize * kIconSize, PaletteIndex::transparent) };
+            RenderTarget rt{ .bits = source.pixels.data(), .width = source.size, .height = source.size };
+            const auto* element = GfxGetG1Element(image);
+            ScreenCoordsXY offset{};
+            if (element != nullptr)
+                offset = { (kIconSize - element->width) / 2 - element->xOffset, (kIconSize - element->height) / 2 - element->yOffset };
+            GfxDrawSpriteSoftware(rt, ImageId(image, Colour::darkGreen), offset);
+            return source;
+        }
+
+        static std::string PictureKey(const std::string& source, int32_t size, Look look, PaletteIndex page)
+        {
+            return source + "/" + std::to_string(size) + "/" + std::to_string(EnumValue(look)) + "/"
+                + std::to_string(EnumValue(page));
+        }
+
+        // The picture averaged down to `size` pixels square (or as it is).
+        static ImageId Picture(const Source& source, int32_t size, Look look, PaletteIndex page)
+        {
+            const auto key = PictureKey(source.key, size, look, page);
             if (auto found = Find(key))
                 return *found;
 
-            constexpr int32_t kSource = 112;
-            std::vector<PaletteIndex> sourcePixels(kSource * kSource, PaletteIndex::transparent);
-            RenderTarget sourceRT{
-                .bits = sourcePixels.data(),
-                .x = 0,
-                .y = 0,
-                .width = kSource,
-                .height = kSource,
-                .pitch = 0,
-                .zoom_level = ZoomLevel{ 0 },
-            };
-            // Through the build panel's mask, which feathers the picture's edge with a dither.
-            GfxDrawSpriteRawMaskedSoftware(sourceRT, { 0, 0 }, ImageId(SPR_NEW_RIDE_MASK), ImageId(source));
-
+            const int32_t sourceSize = source.size;
+            const auto& sourcePixels = source.pixels;
             const auto pageRgb = ToRgb(page);
             std::vector<PaletteIndex> pixels(size * size, PaletteIndex::transparent);
-            const double scale = static_cast<double>(kSource) / size;
+            const double scale = static_cast<double>(sourceSize) / size;
             for (int32_t y = 0; y < size; y++)
             {
                 for (int32_t x = 0; x < size; x++)
@@ -492,16 +545,14 @@ namespace OpenRCT2::Ui::Windows
                     // Box filter: every source pixel the destination pixel covers, weighted by how much it covers.
                     const double x0 = x * scale, x1 = (x + 1) * scale, y0 = y * scale, y1 = (y + 1) * scale;
                     double r = 0, g = 0, b = 0, opaque = 0, total = 0;
-                    for (int32_t sy = static_cast<int32_t>(y0);
-                         sy < std::min<int32_t>(kSource, static_cast<int32_t>(std::ceil(y1))); sy++)
+                    for (int32_t sy = static_cast<int32_t>(y0); sy < std::min<int32_t>(sourceSize, static_cast<int32_t>(std::ceil(y1))); sy++)
                     {
                         const double wy = std::min<double>(sy + 1, y1) - std::max<double>(sy, y0);
-                        for (int32_t sx = static_cast<int32_t>(x0);
-                             sx < std::min<int32_t>(kSource, static_cast<int32_t>(std::ceil(x1))); sx++)
+                        for (int32_t sx = static_cast<int32_t>(x0); sx < std::min<int32_t>(sourceSize, static_cast<int32_t>(std::ceil(x1))); sx++)
                         {
                             const double w = wy * (std::min<double>(sx + 1, x1) - std::max<double>(sx, x0));
                             total += w;
-                            const auto index = sourcePixels[sy * kSource + sx];
+                            const auto index = sourcePixels[sy * sourceSize + sx];
                             if (index == PaletteIndex::transparent)
                                 continue;
                             const auto c = ToRgb(index);
@@ -515,10 +566,14 @@ namespace OpenRCT2::Ui::Windows
                     // transparent, partly masked ones (from averaging the dither down) fade into the page colour.
                     if (opaque <= 0)
                         continue;
-                    Rgb colour{ static_cast<int32_t>(r / opaque), static_cast<int32_t>(g / opaque),
-                                static_cast<int32_t>(b / opaque) };
+                    Rgb colour{ static_cast<int32_t>(r / opaque), static_cast<int32_t>(g / opaque), static_cast<int32_t>(b / opaque) };
                     if (look == Look::faded)
                         colour = Mix(colour, pageRgb, 55);
+                    else if (look == Look::grey)
+                    {
+                        const int32_t grey = (colour.r * 3 + colour.g * 6 + colour.b) / 10;
+                        colour = Mix({ grey, grey, grey }, pageRgb, 50);
+                    }
                     colour = Mix(pageRgb, colour, static_cast<int32_t>(opaque * 100 / total));
 
                     pixels[y * size + x] = Nearest(colour);
@@ -533,6 +588,7 @@ namespace OpenRCT2::Ui::Windows
             tick,
             play,
             pause,
+            prohibit,
         };
 
         static double SegmentDistance(double px, double py, double ax, double ay, double bx, double by)
@@ -545,8 +601,7 @@ namespace OpenRCT2::Ui::Windows
 
         // A round badge: a disc with a ring, an optional halo (transparent for none), and an optional symbol,
         // anti-aliased at four by four samples per pixel. The image is (radius + 2) * 2 + 1 pixels square.
-        static ImageId Badge(
-            int32_t radius, PaletteIndex fill, PaletteIndex ring, PaletteIndex halo, Glyph glyph, PaletteIndex ink)
+        static ImageId Badge(int32_t radius, PaletteIndex fill, PaletteIndex ring, PaletteIndex halo, Glyph glyph, PaletteIndex ink)
         {
             const auto key = "b" + std::to_string(radius) + "/" + std::to_string(EnumValue(fill)) + "/"
                 + std::to_string(EnumValue(ring)) + "/" + std::to_string(EnumValue(halo)) + "/"
@@ -568,12 +623,16 @@ namespace OpenRCT2::Ui::Windows
                 switch (glyph)
                 {
                     case Glyph::tick:
-                        return SegmentDistance(x, y, -2.8, 0.2, -0.9, 2.2) < 0.95
-                            || SegmentDistance(x, y, -0.9, 2.2, 3.0, -2.4) < 0.95;
+                        return SegmentDistance(x, y, -2.8, 0.2, -0.9, 2.2) < 0.95 || SegmentDistance(x, y, -0.9, 2.2, 3.0, -2.4) < 0.95;
                     case Glyph::play:
                         return x > -1.8 && x - 0.5 < 2.6 - std::abs(y) * 1.2 && std::abs(y) < 3.0;
                     case Glyph::pause:
                         return std::abs(y) < 2.6 && ((x > -2.4 && x < -0.6) || (x > 0.6 && x < 2.4));
+                    case Glyph::prohibit:
+                    {
+                        const double d = std::hypot(x, y);
+                        return (d > 2.7 && d < 3.9) || (d <= 2.7 && std::abs(x - y) < 0.85);
+                    }
                     case Glyph::none:
                         break;
                 }
@@ -619,8 +678,7 @@ namespace OpenRCT2::Ui::Windows
         static ScreenCoordsXY CentredTextOrigin(const std::string& text, FontStyle style, const ScreenCoordsXY& centre)
         {
             static std::map<std::string, ScreenCoordsXY> offsets;
-            const auto key = text + "/" + std::to_string(EnumValue(style))
-                + (LocalisationService_UseTrueTypeFont() ? "/ttf" : "/sprite");
+            const auto key = text + "/" + std::to_string(EnumValue(style)) + (LocalisationService_UseTrueTypeFont() ? "/ttf" : "/sprite");
             auto it = offsets.find(key);
             if (it == offsets.end())
             {
@@ -668,6 +726,58 @@ namespace OpenRCT2::Ui::Windows
         {
             GfxDrawSprite(rt, badge, centre - ScreenCoordsXY{ radius + 2, radius + 2 });
         }
+
+        // Pictures of rides the park does not have. Their objects are not loaded, so each is loaded once, for a moment,
+        // to copy its picture: one per window update, as cards come into view.
+        static std::map<int16_t, Source> _absent;
+        static std::vector<int16_t> _wanted;
+
+        static const Source* AbsentSource(int16_t slot)
+        {
+            const auto found = _absent.find(slot);
+            if (found != _absent.end())
+                return found->second.size == 0 ? nullptr : &found->second;
+            if (std::find(_wanted.begin(), _wanted.end(), slot) == _wanted.end())
+                _wanted.push_back(slot);
+            return nullptr;
+        }
+
+        static void LoadNextAbsent()
+        {
+            if (_wanted.empty())
+                return;
+            const auto slot = _wanted.front();
+            _wanted.erase(_wanted.begin());
+            auto& source = _absent[slot];
+
+            auto& repository = GetContext()->GetObjectRepository();
+            const auto* item = repository.FindObject(ResearchLayoutSlots()[slot].objects[0]);
+            auto object = item == nullptr ? nullptr : repository.LoadObject(item, true);
+            if (object == nullptr)
+                return;
+            object->Load();
+            const auto key = "a" + std::to_string(slot);
+            if (item->Type == ObjectType::ride)
+            {
+                auto& ride = static_cast<RideObject&>(*object);
+                const auto image = ride.GetPreviewImage(ride.GetEntry().GetFirstNonNullRideType());
+                if (image != kImageIndexUndefined)
+                    source = RidePreview(key, image);
+            }
+            else if (item->Type == ObjectType::sceneryGroup)
+            {
+                const auto* entry = static_cast<const SceneryGroupEntry*>(object->GetLegacyData());
+                source = SceneryIcon(key, entry->image);
+            }
+            object->Unload();
+        }
+
+        static void ClearAll()
+        {
+            Clear();
+            _absent.clear();
+            _wanted.clear();
+        }
     } // namespace ResearchArt
 
     static void WindowResearchDevelopmentMouseUp(WidgetIndex widgetIndex);
@@ -683,11 +793,12 @@ namespace OpenRCT2::Ui::Windows
         std::optional<uint16_t> _selectedNode;
         int32_t _treeTabFrame = 0;
         bool _treeTabChosen = false;
+        std::array<uint8_t, EnumValue(ResearchTab::count)> _treeGroups{}; // the open group of each tab
 
     public:
         void onClose() override
         {
-            ResearchArt::Clear();
+            ResearchArt::ClearAll();
         }
 
         void onOpen() override
@@ -710,8 +821,9 @@ namespace OpenRCT2::Ui::Windows
                 size = kWindowSizeTree;
             else if (newPageIndex == WINDOW_RESEARCH_PAGE_DEVELOPMENT)
                 size = kWindowSizeDevelopment;
-            width = size.width;
-            height = size.height;
+            // The tree page is large: keep it within small screens.
+            width = std::min<int32_t>(size.width, std::max<int32_t>(ContextGetWidth(), kWindowSizeTreeMin.width));
+            height = std::min<int32_t>(size.height, std::max<int32_t>(ContextGetHeight() - 60, kWindowSizeTreeMin.height));
 
             setWidgets(window_research_page_widgets[newPageIndex]);
             if (newPageIndex == WINDOW_RESEARCH_PAGE_TREE)
@@ -735,6 +847,7 @@ namespace OpenRCT2::Ui::Windows
             if (tree.current && *tree.current < tree.nodes.size())
             {
                 _treeTab = tree.nodes[*tree.current].tab;
+                _treeGroups[EnumValue(_treeTab)] = tree.nodes[*tree.current].group;
                 _selectedNode = tree.current;
             }
         }
@@ -755,6 +868,7 @@ namespace OpenRCT2::Ui::Windows
                 const auto& info = kTreeTabs[EnumValue(_treeTab)];
                 if (++_treeTabFrame >= info.animationLoops)
                     _treeTabFrame = 0;
+                ResearchArt::LoadNextAbsent();
                 // Progress, payments and the queue change as the game runs.
                 invalidate();
             }
@@ -776,12 +890,28 @@ namespace OpenRCT2::Ui::Windows
                     _treeTab = tab;
                     _treeTabChosen = true;
                     _treeTabFrame = 0;
-                    _selectedNode.reset();
-                    scrolls[0].contentOffsetX = 0;
-                    scrolls[0].contentOffsetY = 0;
-                    invalidate();
+                    ShowTreeFromTop();
                 }
             }
+            else if (page == WINDOW_RESEARCH_PAGE_TREE && widgetIndex >= WIDX_TREE_GROUP_1 && widgetIndex <= WIDX_TREE_GROUP_LAST)
+            {
+                auto& open = _treeGroups[EnumValue(_treeTab)];
+                const auto group = static_cast<uint8_t>(widgetIndex - WIDX_TREE_GROUP_1);
+                if (group != open)
+                {
+                    open = group;
+                    _treeTabChosen = true;
+                    ShowTreeFromTop();
+                }
+            }
+        }
+
+        void ShowTreeFromTop()
+        {
+            _selectedNode.reset();
+            scrolls[0].contentOffsetX = 0;
+            scrolls[0].contentOffsetY = 0;
+            invalidate();
         }
 
         void onMouseUp(WidgetIndex widgetIndex) override
@@ -929,34 +1059,42 @@ namespace OpenRCT2::Ui::Windows
 
         struct Layout
         {
-            std::vector<uint16_t> nodes; // the tab's nodes
-            int32_t tiers{};
-            int32_t columns{}; // half slots
-            int32_t offsetX{}; // centring within the lanes
+            std::vector<uint16_t> nodes; // the open group's cards
+            int32_t tiers{};             // lanes, including any without cards
+            int32_t firstColumn{};       // half cards
+            int32_t offsetX{};           // centring within the lanes
             int32_t contentWidth{};
             int32_t contentHeight{};
         };
+
+        bool IsShown(const ResearchNode& node) const
+        {
+            return node.tab == _treeTab && node.group == _treeGroups[EnumValue(_treeTab)]
+                && (!node.item.isNull() || Config::Get().interface.researchShowAbsent);
+        }
 
         Layout TreeLayout() const
         {
             Layout layout;
             const auto& tree = ResearchTreeView(getGameState());
-            int32_t maxColumn = 0;
+            int32_t firstColumn = std::numeric_limits<int32_t>::max();
+            int32_t lastColumn = 0;
             for (size_t i = 0; i < tree.nodes.size(); i++)
             {
                 const auto& node = tree.nodes[i];
-                if (node.tab != _treeTab)
+                if (!IsShown(node))
                     continue;
                 layout.nodes.push_back(static_cast<uint16_t>(i));
-                layout.tiers = std::max(layout.tiers, node.tier + 1);
-                maxColumn = std::max<int32_t>(maxColumn, node.column);
+                layout.tiers = std::max<int32_t>(layout.tiers, node.tier + 1);
+                firstColumn = std::min<int32_t>(firstColumn, node.column);
+                lastColumn = std::max<int32_t>(lastColumn, node.column);
             }
-            layout.columns = layout.nodes.empty() ? 0 : maxColumn + 2;
+            layout.firstColumn = layout.nodes.empty() ? 0 : firstColumn;
 
             const auto& lanes = widgets[WIDX_TREE_LANES];
             const int32_t viewWidth = lanes.width() - 1 - kScrollBarWidth;
             const int32_t viewHeight = lanes.height() - 1 - kScrollBarWidth;
-            const int32_t treeWidth = layout.columns * kHalfSlot + kLanePadding * 2;
+            const int32_t treeWidth = (lastColumn - layout.firstColumn + 2) * kHalfSlot + kLanePadding * 2;
             layout.contentWidth = std::max(kGutterWidth + treeWidth, viewWidth);
             layout.offsetX = kGutterWidth + (layout.contentWidth - kGutterWidth - treeWidth) / 2 + kLanePadding;
             layout.contentHeight = std::max(layout.tiers * kLaneHeight, viewHeight);
@@ -965,7 +1103,7 @@ namespace OpenRCT2::Ui::Windows
 
         static ScreenCoordsXY CardPosition(const Layout& layout, const ResearchNode& node)
         {
-            const int32_t centreX = layout.offsetX + node.column * kHalfSlot + kHalfSlot;
+            const int32_t centreX = layout.offsetX + (node.column - layout.firstColumn + 1) * kHalfSlot;
             return { centreX - kCardSize / 2, node.tier * kLaneHeight + kCardTop };
         }
 
@@ -973,31 +1111,63 @@ namespace OpenRCT2::Ui::Windows
         {
             resizeFrame();
 
-            // Category tabs: after the page tabs, spaced apart, with their labels in a band just inside the page.
-            // Each tab gets a slot as wide as its label, so the labels never touch.
+            // Category tabs: after the page tabs, touching, each as wide as its label (in the band just inside the page).
             int32_t x = kTreeTabsLeft;
             for (auto i = 0; i < EnumValue(ResearchTab::count); i++)
             {
                 auto& widget = widgets[WIDX_TREE_TAB_1 + i];
-                const int32_t tabWidth = kTreeTabs[i].secondSprite == kImageIndexUndefined ? 31 : 62;
                 const int32_t labelWidth = getStringWidth(LanguageGetString(kTreeTabs[i].label), FontStyle::small);
-                const int32_t slot = std::max(tabWidth, labelWidth + 10);
-                widget.left = x + (slot - tabWidth) / 2;
-                widget.right = widget.left + tabWidth - 1;
+                const int32_t tabWidth = std::max(kPageTabWidth, labelWidth + 9);
+                widget.left = x;
+                widget.right = x + tabWidth - 1;
                 widget.top = 17;
                 widget.bottom = 17 + 26;
-                x += slot + kTreeTabGap;
+                x += tabWidth;
             }
 
             const int32_t detailLeft = width - kDetailWidth - 6;
             auto& lanes = widgets[WIDX_TREE_LANES];
             lanes.left = 3;
-            lanes.top = kTreeContentTop;
             lanes.right = detailLeft - 8;
             lanes.bottom = height - 4;
 
+            // The submenu strip, across the lanes, for tabs with several groups.
+            const int32_t groups = ResearchLayoutGroupCount(_treeTab);
+            const auto& groupNames = kTreeTabs[EnumValue(_treeTab)].groups;
+            int32_t spare = lanes.right - lanes.left + 1;
+            std::array<int32_t, kResearchMaxGroups> needed{};
+            for (int32_t i = 0; i < groups && groups > 1; i++)
+            {
+                needed[i] = getStringWidth(LanguageGetString(groupNames[i]), FontStyle::small) + 38; // picture and margins
+                spare -= needed[i];
+            }
+            int32_t groupLeft = lanes.left;
+            for (int32_t i = 0; i < static_cast<int32_t>(kResearchMaxGroups); i++)
+            {
+                auto& widget = widgets[WIDX_TREE_GROUP_1 + i];
+                widget.setVisible(groups > 1 && i < groups);
+                if (groups <= 1 || i >= groups)
+                    continue;
+                const int32_t groupWidth = needed[i] + spare / groups;
+                widget.left = groupLeft;
+                widget.right = groupLeft + groupWidth - 4;
+                widget.top = kTreeContentTop;
+                widget.bottom = kTreeContentTop + 23;
+                widget.tooltip = groupNames[i];
+                groupLeft += groupWidth;
+            }
+            lanes.top = kTreeContentTop + (groups > 1 ? kGroupStripHeight : 0);
+
+            auto& showAbsent = widgets[WIDX_TREE_SHOW_ABSENT];
+            showAbsent.left = detailLeft;
+            showAbsent.right = detailLeft + kDetailWidth - 14;
+            showAbsent.top = height - 18;
+            showAbsent.bottom = height - 7;
+            widgetSetPressed(*this, WIDX_TREE_SHOW_ABSENT, Config::Get().interface.researchShowAbsent);
+
             // Queue and Research, one above the other across the column.
-            const int32_t buttonsTop = kTreeContentTop + 196;
+            // A taller window gives the description above them more room, up to a point.
+            const int32_t buttonsTop = kTreeContentTop + 196 + std::clamp((height - 540) / 2, 0, 60);
             auto& queue = widgets[WIDX_TREE_QUEUE];
             queue.left = detailLeft;
             queue.right = detailLeft + kDetailWidth - 1;
@@ -1041,6 +1211,16 @@ namespace OpenRCT2::Ui::Windows
 
         void TreeMouseUp(WidgetIndex widgetIndex)
         {
+            if (widgetIndex == WIDX_TREE_SHOW_ABSENT)
+            {
+                auto& show = Config::Get().interface.researchShowAbsent;
+                show = !show;
+                Config::Save();
+                if (_selectedNode && ResearchTreeView(getGameState()).nodes[*_selectedNode].item.isNull())
+                    _selectedNode.reset();
+                invalidate();
+                return;
+            }
             if (!_selectedNode)
                 return;
 
@@ -1055,7 +1235,7 @@ namespace OpenRCT2::Ui::Windows
             {
                 const auto& tree = ResearchTreeView(gameState);
                 const auto operation = ResearchTreeQueuePosition(tree, *_selectedNode) != 0 ? Operation::dequeue
-                                                                                            : Operation::enqueue;
+                                                                                             : Operation::enqueue;
                 auto action = GameActions::ResearchSetNodeAction(operation, *_selectedNode);
                 GameActions::Execute(&action, gameState);
             }
@@ -1065,6 +1245,7 @@ namespace OpenRCT2::Ui::Windows
         {
             UiTheme::ScopedExactFills exactFills;
             DrawTreeTabs(rt);
+            DrawGroupStrip(rt);
             DrawDetail(rt);
         }
 
@@ -1074,7 +1255,7 @@ namespace OpenRCT2::Ui::Windows
             return ImageId(index).WithPrimary(colour);
         }
 
-        // The game's tab sprite, stretched to a double width tab: its ends as drawn, its middle repeated.
+        // The game's tab sprite, stretched to the tab's width: its ends as drawn, its middle repeated.
         void DrawTabBackground(RenderTarget& rt, const ScreenCoordsXY& pos, int32_t tabWidth, bool active)
         {
             const auto image = TabSpriteImage(active ? SPR_TAB_ACTIVE : SPR_TAB);
@@ -1101,6 +1282,7 @@ namespace OpenRCT2::Ui::Windows
             for (auto i = 0; i < EnumValue(ResearchTab::count); i++)
             {
                 const auto& widget = widgets[WIDX_TREE_TAB_1 + i];
+                const auto tab = static_cast<ResearchTab>(i);
                 const auto& info = kTreeTabs[i];
                 const bool active = EnumValue(_treeTab) == i;
                 const auto pos = windowPos + ScreenCoordsXY{ widget.left, widget.top };
@@ -1110,34 +1292,19 @@ namespace OpenRCT2::Ui::Windows
                 if (active)
                 {
                     // The selected tab opens into the page: no page edge under it.
-                    DrawRect(
-                        rt, pos.x + 1, windowPos.y + kTreePageTop, pos.x + tabWidth - 2, windowPos.y + kTreePageTop,
-                        palette.canvas);
+                    DrawRect(rt, pos.x + 1, windowPos.y + kTreePageTop, pos.x + tabWidth - 2, windowPos.y + kTreePageTop, palette.canvas);
                 }
 
                 int32_t frame = 0;
                 if (active)
                     frame = _treeTabFrame / info.animationDivisor;
-                if (info.secondSprite == kImageIndexUndefined)
-                {
-                    GfxDrawSprite(rt, TabSpriteImage(info.sprite + frame), pos);
-                }
-                else
-                {
-                    // Thrill & Water: both faces whole, a gold seam between them from bottom left to top right.
-                    const auto thrillFrame = kThrillTabAnimationSequence[std::min<size_t>(
-                        frame, std::size(kThrillTabAnimationSequence) - 1)];
-                    GfxDrawSprite(rt, TabSpriteImage(info.sprite + thrillFrame), pos);
-                    GfxDrawSprite(
-                        rt, TabSpriteImage(info.secondSprite + (active ? (_treeTabFrame / 4) % 6 : 0)),
-                        pos + ScreenCoordsXY{ 31, 0 });
-                    const auto mid = pos + ScreenCoordsXY{ 31, 0 };
-                    GfxDrawLine(rt, { mid + ScreenCoordsXY{ -3, 21 }, mid + ScreenCoordsXY{ 2, 6 } }, palette.accentDeep);
-                    GfxDrawLine(rt, { mid + ScreenCoordsXY{ -2, 21 }, mid + ScreenCoordsXY{ 3, 6 } }, palette.accent);
-                }
+                if (tab == ResearchTab::thrill)
+                    frame = kThrillTabAnimationSequence[std::min<size_t>(frame, std::size(kThrillTabAnimationSequence) - 1)];
+                GfxDrawSprite(rt, TabSpriteImage(info.sprite + frame), pos + ScreenCoordsXY{ (tabWidth - kPageTabWidth) / 2, 0 });
 
                 // The label, in the band just inside the page; the selected one sits on a gold pill.
-                const auto labelCentre = windowPos + ScreenCoordsXY{ widget.left + tabWidth / 2, kTreePageTop + 2 };
+                const auto labelCentre = windowPos
+                    + ScreenCoordsXY{ widget.left + tabWidth / 2, kTreePageTop + 2 };
                 if (active)
                 {
                     const auto labelWidth = getStringWidth(LanguageGetString(info.label), FontStyle::small);
@@ -1151,6 +1318,49 @@ namespace OpenRCT2::Ui::Windows
             }
         }
 
+        // The submenu: a button with a picture for each group, the open one in gold like the tab above it.
+        void DrawGroupStrip(RenderTarget& rt)
+        {
+            const int32_t groups = ResearchLayoutGroupCount(_treeTab);
+            if (groups <= 1)
+                return;
+            const auto palette = UiTheme::contentPalette();
+            const auto& gameState = getGameState();
+            const auto& tree = ResearchTreeView(gameState);
+            const auto slots = ResearchLayoutSlots();
+            for (int32_t i = 0; i < groups; i++)
+            {
+                const auto widgetIndex = static_cast<WidgetIndex>(WIDX_TREE_GROUP_1 + i);
+                const auto& widget = widgets[widgetIndex];
+                const auto l = windowPos.x + widget.left;
+                const auto t = windowPos.y + widget.top;
+                const auto r = windowPos.x + widget.right;
+                const auto b = windowPos.y + widget.bottom;
+                const bool open = _treeGroups[EnumValue(_treeTab)] == i;
+                const bool hover = !open && widgetIsHighlighted(*this, widgetIndex);
+                DrawCapsule(rt, l, t, r, b, open ? palette.accentDeep : palette.hairline);
+                DrawCapsule(rt, l + 1, t + 1, r - 1, b - 1, open ? palette.accent : hover ? palette.stripe : palette.canvas);
+
+                // The group's face: its first slot.
+                const auto face = std::find_if(slots.begin(), slots.end(), [&](const ResearchSlot& slot) {
+                    return slot.tab == _treeTab && slot.group == i;
+                });
+                const auto picture = ScreenCoordsXY{ l + 3, t + 2 };
+                if (face != slots.end())
+                    DrawPicture(rt, tree.nodes[face - slots.begin()], picture, 20, ResearchArt::Look::normal);
+
+                auto ft = Formatter();
+                ft.Add<StringId>(kTreeTabs[EnumValue(_treeTab)].groups[i]);
+                drawTextEllipsised(
+                    rt, { l + 27, t + 7 }, r - l - 29, open ? StringId{ STR_STRINGID } : StringId{ STR_RESEARCH_SOFT_STRINGID }, ft,
+                    { ColourWithFlags{ Colour::black }, FontStyle::small });
+
+                if (tree.current && tree.nodes[*tree.current].tab == _treeTab && tree.nodes[*tree.current].group == i)
+                    DrawNowBadge(
+                        rt, picture + ScreenCoordsXY{ 16, 15 }, WaitingForMoney(gameState, tree.nodes[*tree.current]).has_value(), 5);
+            }
+        }
+
         // The badge in a card's top right corner, and in front of each queue entry.
         static void DrawQueueBadge(
             RenderTarget& rt, const ScreenCoordsXY& centre, size_t position, int32_t baseRadius = kBadgeRadius)
@@ -1159,8 +1369,7 @@ namespace OpenRCT2::Ui::Windows
             const auto fill = position <= std::size(kQueueBadgeColours) ? kQueueBadgeColours[position - 1] : kQueueBadgeLater;
             const int32_t radius = position >= 10 ? baseRadius + 1 : baseRadius;
             ResearchArt::DrawBadge(
-                rt, centre,
-                ResearchArt::Badge(radius, fill, palette.ink, PaletteIndex::transparent, ResearchArt::Glyph::none, palette.ink),
+                rt, centre, ResearchArt::Badge(radius, fill, palette.ink, PaletteIndex::transparent, ResearchArt::Glyph::none, palette.ink),
                 radius);
             const auto text = std::to_string(position);
             const auto style = radius >= 7 ? FontStyle::medium : FontStyle::small;
@@ -1172,39 +1381,57 @@ namespace OpenRCT2::Ui::Windows
         static void DrawNowBadge(RenderTarget& rt, const ScreenCoordsXY& centre, bool waiting, int32_t radius = kBadgeRadius)
         {
             const auto palette = UiTheme::contentPalette();
-            const auto badge = waiting ? ResearchArt::Badge(
-                                             radius, kQueueBadgeColours[4], palette.ink, PaletteIndex::transparent,
-                                             ResearchArt::Glyph::pause, palette.ink)
-                                       : ResearchArt::Badge(
-                                             radius, palette.accent, palette.accentDeep, PaletteIndex::transparent,
-                                             ResearchArt::Glyph::play, palette.ink);
+            const auto badge = waiting
+                ? ResearchArt::Badge(radius, kQueueBadgeColours[4], palette.ink, PaletteIndex::transparent, ResearchArt::Glyph::pause, palette.ink)
+                : ResearchArt::Badge(radius, palette.accent, palette.accentDeep, PaletteIndex::transparent, ResearchArt::Glyph::play, palette.ink);
             ResearchArt::DrawBadge(rt, centre, badge, radius);
         }
 
-        static ImageIndex RidePreviewImage(const ResearchItem& item)
+        // A node's picture: the build panel's for rides, the icon for scenery sets.
+        static void DrawPicture(
+            RenderTarget& rt, const ResearchNode& node, const ScreenCoordsXY& pos, int32_t size, ResearchArt::Look look)
         {
-            if (item.type != Research::EntryType::ride)
-                return kImageIndexUndefined;
-            auto* rideObj = GetContext()->GetObjectManager().GetLoadedObject<RideObject>(item.entryIndex);
-            return rideObj == nullptr ? kImageIndexUndefined : rideObj->GetPreviewImage(item.baseRideType);
+            const auto page = UiTheme::contentPalette().canvas;
+            DrawRect(rt, pos.x, pos.y, pos.x + size - 1, pos.y + size - 1, page);
+
+            // Icons are much smaller than a card: enlarged by a whole number, which keeps their pixels sharp, and centred.
+            const auto draw = [&](int32_t sourceSize, const std::string& key, const auto& makeSource) {
+                const auto shown = std::min(size, std::max(1, size / sourceSize) * sourceSize);
+                const auto cached = ResearchArt::Find(ResearchArt::PictureKey(key, shown, look, page));
+                const auto image = cached ? *cached : ResearchArt::Picture(makeSource(), shown, look, page);
+                GfxDrawSprite(rt, image, pos + ScreenCoordsXY{ (size - shown) / 2, (size - shown) / 2 });
+            };
+
+            if (node.item.isNull())
+            {
+                if (const auto* source = ResearchArt::AbsentSource(node.slot))
+                    draw(source->size, source->key, [&]() -> const auto& { return *source; });
+            }
+            else if (node.item.type == Research::EntryType::ride)
+            {
+                auto* rideObj = GetContext()->GetObjectManager().GetLoadedObject<RideObject>(node.item.entryIndex);
+                const auto image = rideObj == nullptr ? kImageIndexUndefined : rideObj->GetPreviewImage(node.item.baseRideType);
+                const auto key = "r" + std::to_string(image);
+                if (image != kImageIndexUndefined)
+                    draw(ResearchArt::kPreviewSize, key, [&]() { return ResearchArt::RidePreview(key, image); });
+            }
+            else if (const auto* entry = ObjectEntryManager::GetObjectEntry<SceneryGroupEntry>(node.item.entryIndex))
+            {
+                const auto key = "s" + std::to_string(entry->image);
+                draw(ResearchArt::kIconSize, key, [&]() { return ResearchArt::SceneryIcon(key, entry->image); });
+            }
         }
 
-        // A picture in its frame: the build panel's preview, averaged down for cards, faded while locked.
-        static void DrawPicture(
-            RenderTarget& rt, const ResearchItem& item, const ScreenCoordsXY& pos, int32_t size, bool faded, PaletteIndex frame)
+        static ResearchArt::Look LookOf(ResearchNodeState state)
         {
-            const auto palette = UiTheme::contentPalette();
-            DrawRect(rt, pos.x, pos.y, pos.x + size - 1, pos.y + size - 1, palette.canvas);
-            const auto preview = RidePreviewImage(item);
-            if (preview != kImageIndexUndefined)
-            {
-                const auto look = faded ? ResearchArt::Look::faded : ResearchArt::Look::normal;
-                GfxDrawSprite(rt, ResearchArt::Picture(preview, size, look, frame, palette.canvas), pos);
-                return;
-            }
-            DrawResearchItemPicture(rt, item, pos, size);
-            if (faded)
-                DrawFade(rt, pos.x, pos.y, pos.x + size - 1, pos.y + size - 1, palette.canvas);
+            if (state == ResearchNodeState::absent)
+                return ResearchArt::Look::grey;
+            return state == ResearchNodeState::locked ? ResearchArt::Look::faded : ResearchArt::Look::normal;
+        }
+
+        static bool IsQuiet(ResearchNodeState state)
+        {
+            return state == ResearchNodeState::locked || state == ResearchNodeState::absent;
         }
 
         void DrawCard(
@@ -1224,22 +1451,21 @@ namespace OpenRCT2::Ui::Windows
             PaletteIndex edge = palette.accent;
             if (state == ResearchNodeState::owned || state == ResearchNodeState::researching)
                 edge = palette.accentDeep;
-            else if (state == ResearchNodeState::locked)
+            else if (IsQuiet(state))
                 frame = edge = palette.hairline;
             DrawRect(rt, l + 1, t + 1, r - 1, b - 1, frame);
             DrawCutOutline(rt, l, t, r, b, edge);
 
             const auto picture = ScreenCoordsXY{ l + 2, t + 2 };
             const int32_t pictureSize = kCardSize - 4;
-            DrawPicture(rt, node.item, picture, pictureSize, state == ResearchNodeState::locked, frame);
+            DrawPicture(rt, node, picture, pictureSize, LookOf(state));
 
             if (state == ResearchNodeState::locked)
             {
                 const auto centre = picture + ScreenCoordsXY{ pictureSize / 2, pictureSize / 2 };
                 ResearchArt::DrawBadge(
                     rt, centre,
-                    ResearchArt::Badge(
-                        9, palette.canvas, palette.hairline, palette.canvas, ResearchArt::Glyph::none, palette.ink),
+                    ResearchArt::Badge(9, palette.canvas, palette.hairline, palette.canvas, ResearchArt::Glyph::none, palette.ink),
                     9);
                 DrawPadlock(rt, centre + ScreenCoordsXY{ -3, -4 }, palette.ink);
             }
@@ -1252,8 +1478,7 @@ namespace OpenRCT2::Ui::Windows
                 const int32_t barB = picture.y + pictureSize - 4;
                 DrawCapsule(rt, barL - 1, barB - 6, barR + 1, barB, palette.accentDeep);
                 DrawCapsule(rt, barL, barB - 5, barR, barB - 1, palette.canvas);
-                const int32_t filled = std::max<int32_t>(
-                    2, (barR - barL + 1) * static_cast<int32_t>(node.progress) / static_cast<int32_t>(kResearchNodeDuration));
+                const int32_t filled = std::max<int32_t>(2, (barR - barL + 1) * static_cast<int32_t>(node.progress) / static_cast<int32_t>(kResearchNodeDuration));
                 DrawRect(rt, barL + 1, barB - 4, barL + filled - 1, barB - 2, palette.accent);
             }
 
@@ -1264,8 +1489,16 @@ namespace OpenRCT2::Ui::Windows
                 ResearchArt::DrawBadge(
                     rt, corner,
                     ResearchArt::Badge(
-                        kBadgeRadius, palette.accent, palette.accentDeep, PaletteIndex::transparent, ResearchArt::Glyph::tick,
-                        palette.ink),
+                        kBadgeRadius, palette.accent, palette.accentDeep, PaletteIndex::transparent, ResearchArt::Glyph::tick, palette.ink),
+                    kBadgeRadius);
+            }
+            else if (state == ResearchNodeState::absent)
+            {
+                ResearchArt::DrawBadge(
+                    rt, corner,
+                    ResearchArt::Badge(
+                        kBadgeRadius, palette.canvas, palette.inkSoft, PaletteIndex::transparent, ResearchArt::Glyph::prohibit,
+                        palette.inkSoft),
                     kBadgeRadius);
             }
             else if (state == ResearchNodeState::researching)
@@ -1290,11 +1523,14 @@ namespace OpenRCT2::Ui::Windows
             }
 
             auto ft = Formatter();
-            ft.Add<StringId>(ResearchItemDisplayName(node.item));
+            const auto name = ShortName(tree, index);
+            ft.Add<const char*>(name.c_str());
+            constexpr int32_t kNameWidth = kHalfSlot * 2 - 4;
+            const auto nameStyle = getStringWidth(name, FontStyle::medium) <= kNameWidth ? FontStyle::medium : FontStyle::small;
             drawTextEllipsised(
-                rt, { l + kCardSize / 2, b + 6 }, kHalfSlot * 2 - 4,
-                state == ResearchNodeState::locked ? StringId{ STR_RESEARCH_SOFT_STRINGID } : StringId{ STR_STRINGID }, ft,
-                { ColourWithFlags{ Colour::black }, FontStyle::medium, TextAlignment::centre });
+                rt, { l + kCardSize / 2, b + 6 }, kNameWidth,
+                IsQuiet(state) ? StringId{ STR_RESEARCH_SOFT_STRING } : StringId{ STR_STRING }, ft,
+                { ColourWithFlags{ Colour::black }, nameStyle, TextAlignment::centre });
         }
 
         void TreeDrawLanes(RenderTarget& rt)
@@ -1317,68 +1553,157 @@ namespace OpenRCT2::Ui::Windows
                 return;
             }
 
-            // Tier lanes: alternating bands with the tier and its price in a gutter on the left.
+            // Tier lanes: alternating bands with the tier and its price in a gutter on the left. The colours are counted from
+            // the bottom, so the last lane never has the colour of the page below it.
             const bool showPrices = !gameState.park.flags.has(ParkFlag::noMoney);
+            const int32_t viewRight = rt.x + rt.width - 1;
             for (int32_t tier = 0; tier < layout.tiers; tier++)
             {
                 const int32_t top = tier * kLaneHeight;
-                if (tier % 2 == 1)
-                    DrawRect(rt, 0, top, layout.contentWidth - 1, top + kLaneHeight - 1, palette.stripe);
+                if ((layout.tiers - tier) % 2 == 1)
+                    DrawRect(rt, 0, top, viewRight, top + kLaneHeight - 1, palette.stripe);
 
                 auto ft = Formatter();
                 ft.Add<int16_t>(static_cast<int16_t>(tier));
                 drawText(
-                    rt, { 7, top + kLaneHeight / 2 - 11 }, STR_RESEARCH_TIER, ft,
+                    rt, { 7, top + kLaneHeight / 2 - (showPrices ? 11 : 5) }, STR_RESEARCH_TIER, ft,
                     { ColourWithFlags{ Colour::grey }, FontStyle::small });
-                const auto priceColour = ColourWithFlags{ Colour::darkYellow };
-                if (tier == 0)
-                {
-                    drawText(rt, { 7, top + kLaneHeight / 2 - 1 }, STR_RESEARCH_TIER_START, Formatter(), { priceColour });
-                }
-                else if (showPrices)
+                if (showPrices)
                 {
                     ft = Formatter();
                     ft.Add<money64>(ResearchNodePrice(static_cast<uint8_t>(tier)));
-                    drawText(rt, { 7, top + kLaneHeight / 2 - 1 }, STR_RESEARCH_TIER_PRICE, ft, { priceColour });
+                    drawText(
+                        rt, { 7, top + kLaneHeight / 2 - 1 }, STR_RESEARCH_TIER_PRICE, ft, { ColourWithFlags{ Colour::darkYellow } });
                 }
             }
-            DrawRect(rt, kGutterWidth - 1, 0, kGutterWidth - 1, layout.contentHeight - 1, palette.hairline);
 
-            // Edges: from below each parent's name down to the child; solid gold once the parent is owned, dashed until.
+            const int32_t treeBottom = layout.tiers * kLaneHeight;
+            DrawRect(rt, kGutterWidth - 1, 0, kGutterWidth - 1, treeBottom - 1, palette.hairline);
+            DrawRect(rt, 0, treeBottom, viewRight, treeBottom, palette.hairline);
+
+            DrawEdges(rt, layout, tree, isInvented);
+
             for (auto index : layout.nodes)
             {
-                const auto& node = tree.nodes[index];
-                const auto child = CardPosition(layout, node);
-                const int32_t childX = child.x + kCardSize / 2;
-                for (auto parentIndex : node.parents)
+                DrawCard(rt, CardPosition(layout, tree.nodes[index]), tree, index, ResearchTreeGetState(tree, index, isInvented));
+            }
+        }
+
+        // The lines from a node: from its parents, or, with absent rides hidden, from what those parents need.
+        static std::vector<uint16_t> LineParents(const ResearchTree& tree, uint16_t index)
+        {
+            if (!Config::Get().interface.researchShowAbsent)
+                return ResearchTreeRequirements(tree, index);
+            std::vector<uint16_t> parents;
+            for (auto parent : tree.nodes[index].parents)
+            {
+                if (parent != kResearchNodeNone)
+                    parents.push_back(static_cast<uint16_t>(parent));
+            }
+            return parents;
+        }
+
+        // Lines run from below a parent's name straight down, then across just above the child: solid gold once the
+        // parent is owned, dashed until then.
+        static void DrawEdges(
+            RenderTarget& rt, const Layout& layout, const ResearchTree& tree, const ResearchIsInventedFunc& isInvented)
+        {
+            const auto palette = UiTheme::contentPalette();
+            const auto centreOf = [&](uint16_t index) { return CardPosition(layout, tree.nodes[index]).x + kCardSize / 2; };
+
+            // Children that share a parent share the line across. Unrelated ones above the same tier get their own
+            // height where they would overlap.
+            struct Family
+            {
+                std::vector<uint16_t> children;
+                std::vector<uint16_t> parents;
+                int32_t left;
+                int32_t right;
+                int32_t track{};
+            };
+            for (int32_t tier = 0; tier < layout.tiers; tier++)
+            {
+                std::vector<Family> families;
+                for (auto index : layout.nodes)
                 {
-                    if (parentIndex == kResearchNodeNone)
+                    if (tree.nodes[index].tier != tier)
                         continue;
-                    const auto& parent = tree.nodes[parentIndex];
-                    const auto from = CardPosition(layout, parent);
-                    const int32_t parentX = from.x + kCardSize / 2;
-                    const int32_t startY = from.y + kCardSize + 18;
-                    const int32_t endY = child.y - 4;
-                    const int32_t elbowY = child.y - kCardTop - 1;
-                    if (isInvented(parent.item))
+                    Family family{ { index }, LineParents(tree, index), centreOf(index), centreOf(index) };
+                    if (family.parents.empty())
+                        continue;
+                    for (auto parent : family.parents)
                     {
-                        DrawRect(rt, parentX, startY, parentX, elbowY, palette.accentDeep);
-                        DrawRect(rt, std::min(parentX, childX), elbowY, std::max(parentX, childX), elbowY, palette.accentDeep);
-                        DrawRect(rt, childX, elbowY, childX, endY, palette.accentDeep);
+                        family.left = std::min(family.left, centreOf(parent));
+                        family.right = std::max(family.right, centreOf(parent));
                     }
-                    else
+                    for (auto it = families.begin(); it != families.end();)
                     {
-                        DrawDashedV(rt, parentX, startY, elbowY, palette.border);
-                        DrawDashedH(rt, std::min(parentX, childX), std::max(parentX, childX), elbowY, palette.border);
-                        DrawDashedV(rt, childX, elbowY, endY, palette.border);
+                        const bool related = std::any_of(it->parents.begin(), it->parents.end(), [&](uint16_t parent) {
+                            return std::find(family.parents.begin(), family.parents.end(), parent) != family.parents.end();
+                        });
+                        if (!related)
+                        {
+                            it++;
+                            continue;
+                        }
+                        family.children.insert(family.children.end(), it->children.begin(), it->children.end());
+                        family.parents.insert(family.parents.end(), it->parents.begin(), it->parents.end());
+                        family.left = std::min(family.left, it->left);
+                        family.right = std::max(family.right, it->right);
+                        it = families.erase(it);
                     }
+                    families.push_back(std::move(family));
+                }
+
+                for (size_t i = 0; i < families.size(); i++)
+                {
+                    auto& family = families[i];
+                    for (size_t j = 0; j < i; j++)
+                    {
+                        const auto& other = families[j];
+                        if (other.left <= family.right && family.left <= other.right)
+                            family.track = std::min(3, std::max(family.track, other.track + 1));
+                    }
+                    for (auto child : family.children)
+                        DrawEdgesTo(rt, layout, tree, isInvented, child, family.track, palette);
                 }
             }
+        }
 
-            for (auto index : layout.nodes)
+        static void DrawEdgesTo(
+            RenderTarget& rt, const Layout& layout, const ResearchTree& tree, const ResearchIsInventedFunc& isInvented,
+            uint16_t child, int32_t track, const UiTheme::ContentPalette& palette)
+        {
+            const auto at = CardPosition(layout, tree.nodes[child]);
+            const int32_t elbowY = at.y - kElbowRise - track * 4;
+            auto parents = LineParents(tree, child);
+            std::sort(parents.begin(), parents.end(), [&](uint16_t a, uint16_t b) {
+                return tree.nodes[a].column < tree.nodes[b].column;
+            });
+            for (size_t i = 0; i < parents.size(); i++)
             {
-                DrawCard(
-                    rt, CardPosition(layout, tree.nodes[index]), tree, index, ResearchTreeGetState(tree, index, isInvented));
+                const auto& parent = tree.nodes[parents[i]];
+                const auto from = CardPosition(layout, parent);
+                const int32_t parentX = from.x + kCardSize / 2;
+                // Several requirements arrive at separate points, so a line shared with a neighbour can't be misread.
+                const int32_t childX = at.x + kCardSize / 2
+                    + (static_cast<int32_t>(i) * 2 - static_cast<int32_t>(parents.size()) + 1) * 9;
+                const int32_t startY = from.y + kCardSize + 18;
+                const int32_t endY = at.y - 4;
+                const int32_t left = std::min(parentX, childX);
+                const int32_t right = std::max(parentX, childX);
+                if (!parent.item.isNull() && isInvented(parent.item))
+                {
+                    DrawRect(rt, parentX, startY, parentX, elbowY, palette.accentDeep);
+                    DrawRect(rt, left, elbowY, right, elbowY, palette.accentDeep);
+                    DrawRect(rt, childX, elbowY, childX, endY, palette.accentDeep);
+                }
+                else
+                {
+                    DrawDashedV(rt, parentX, startY, elbowY, palette.border);
+                    DrawDashedH(rt, left, right, elbowY, palette.border);
+                    DrawDashedV(rt, childX, elbowY, endY, palette.border);
+                }
             }
         }
 
@@ -1427,8 +1752,7 @@ namespace OpenRCT2::Ui::Windows
             auto ft = Formatter();
             ft.Add<StringId>(widget.text);
             drawText(
-                rt, { (l + r) / 2 + 1, t + (b - t) / 2 - 5 },
-                disabled ? StringId{ STR_RESEARCH_SOFT_STRINGID } : StringId{ STR_STRINGID }, ft,
+                rt, { (l + r) / 2 + 1, t + (b - t) / 2 - 5 }, disabled ? StringId{ STR_RESEARCH_SOFT_STRINGID } : StringId{ STR_STRINGID }, ft,
                 { ColourWithFlags{ Colour::black }, TextAlignment::centre });
         }
 
@@ -1459,27 +1783,31 @@ namespace OpenRCT2::Ui::Windows
                 const auto state = ResearchTreeGetState(tree, index, isInvented);
 
                 // The large picture, the build panel's preview at full size, in a gold frame.
-                const auto frameColour = state == ResearchNodeState::locked ? palette.hairline : palette.accent;
+                const auto frameColour = IsQuiet(state) ? palette.hairline : palette.accent;
                 DrawCutOutline(rt, pos.x, pos.y, pos.x + 117, pos.y + 117, frameColour);
                 DrawRect(rt, pos.x + 1, pos.y + 1, pos.x + 116, pos.y + 1, frameColour);
                 DrawRect(rt, pos.x + 1, pos.y + 116, pos.x + 116, pos.y + 116, frameColour);
                 DrawRect(rt, pos.x + 1, pos.y + 2, pos.x + 1, pos.y + 115, frameColour);
                 DrawRect(rt, pos.x + 116, pos.y + 2, pos.x + 116, pos.y + 115, frameColour);
-                DrawPicture(rt, node.item, pos + ScreenCoordsXY{ 3, 3 }, 112, state == ResearchNodeState::locked, frameColour);
+                DrawPicture(rt, node, pos + ScreenCoordsXY{ 3, 3 }, 112, LookOf(state));
 
                 // Beside it: name, tab and tier, price, and what it requires.
                 auto side = pos + ScreenCoordsXY{ 125, 0 };
                 const int32_t sideWidth = kDetailWidth - 125;
                 auto ft = Formatter();
-                ft.Add<StringId>(ResearchItemDisplayName(node.item));
-                side.y += drawTextWrapped(rt, side, sideWidth, STR_STRINGID, ft, ink) + 1;
+                const auto name = NodeName(tree, index);
+                ft.Add<const char*>(name.c_str());
+                side.y += drawTextWrapped(rt, side, sideWidth, STR_STRING, ft, ink) + 1;
                 ft = Formatter();
-                ft.Add<StringId>(kTreeTabs[EnumValue(node.tab)].label);
+                const auto& tabInfo = kTreeTabs[EnumValue(node.tab)];
+                const auto groupName = tabInfo.groups[node.group];
+                ft.Add<StringId>(groupName == 0 ? tabInfo.label : groupName);
                 ft.Add<int16_t>(node.tier);
-                drawText(rt, side, STR_RESEARCH_NODE_SUBTITLE, ft, soft);
+                drawTextEllipsised(rt, side, sideWidth, STR_RESEARCH_NODE_SUBTITLE, ft, soft);
                 side.y += 14;
 
-                if (!gameState.park.flags.has(ParkFlag::noMoney) && state != ResearchNodeState::owned)
+                if (!gameState.park.flags.has(ParkFlag::noMoney) && state != ResearchNodeState::owned
+                    && state != ResearchNodeState::absent)
                 {
                     ft = Formatter();
                     ft.Add<money64>(ResearchNodePrice(node.tier));
@@ -1487,22 +1815,24 @@ namespace OpenRCT2::Ui::Windows
                     side.y += 13;
                 }
 
-                const bool hasParents = node.parents[0] != kResearchNodeNone;
-                drawText(
-                    rt, side, hasParents ? STR_RESEARCH_NODE_REQUIRES : STR_RESEARCH_NODE_REQUIRES_NOTHING, Formatter(), body);
-                side.y += 11;
-                for (auto parentIndex : node.parents)
+                // What it really needs here: rides the park does not have pass their own requirements on.
+                const auto requirements = ResearchTreeRequirements(tree, index);
+                if (state != ResearchNodeState::absent)
                 {
-                    if (parentIndex == kResearchNodeNone)
-                        continue;
-                    const auto& parent = tree.nodes[parentIndex];
-                    ft = Formatter();
-                    ft.Add<StringId>(ResearchItemDisplayName(parent.item));
-                    drawTextEllipsised(
-                        rt, side, sideWidth - 10, STR_STRINGID, ft, { ColourWithFlags{ Colour::black }, FontStyle::small });
-                    if (isInvented(parent.item))
-                        DrawTick(rt, { side.x + sideWidth - 7, side.y + 1 }, kQueueBadgeColours[0]);
-                    side.y += 10;
+                    drawText(
+                        rt, side, requirements.empty() ? STR_RESEARCH_NODE_REQUIRES_NOTHING : STR_RESEARCH_NODE_REQUIRES, Formatter(),
+                        body);
+                    side.y += 11;
+                    for (auto required : requirements)
+                    {
+                        ft = Formatter();
+                        const auto requiredName = NodeName(tree, required);
+                        ft.Add<const char*>(requiredName.c_str());
+                        drawTextEllipsised(rt, side, sideWidth - 10, STR_STRING, ft, body);
+                        if (isInvented(tree.nodes[required].item))
+                            DrawTick(rt, { side.x + sideWidth - 7, side.y + 1 }, kQueueBadgeColours[0]);
+                        side.y += 10;
+                    }
                 }
 
                 // Below: state, description and what it opens up.
@@ -1519,6 +1849,9 @@ namespace OpenRCT2::Ui::Windows
                         break;
                     case ResearchNodeState::locked:
                         stateText = STR_RESEARCH_NODE_LOCKED;
+                        break;
+                    case ResearchNodeState::absent:
+                        stateText = STR_RESEARCH_NODE_ABSENT;
                         break;
                     case ResearchNodeState::available:
                         break;
@@ -1540,19 +1873,21 @@ namespace OpenRCT2::Ui::Windows
                     {
                         auto descriptionFt = Formatter();
                         descriptionFt.Add<StringId>(description);
-                        y += drawTextWrapped(clipRT, { 0, y }, kDetailWidth, STR_RESEARCH_SOFT_STRINGID, descriptionFt, soft)
-                            + 3;
+                        y += drawTextWrapped(clipRT, { 0, y }, kDetailWidth, STR_RESEARCH_SOFT_STRINGID, descriptionFt, soft) + 3;
                     }
 
                     std::string unlocks;
-                    for (const auto& other : tree.nodes)
+                    for (uint16_t other = 0; other < tree.nodes.size() && !node.item.isNull(); other++)
                     {
-                        if (other.parents[0] == static_cast<int16_t>(index) || other.parents[1] == static_cast<int16_t>(index))
-                        {
-                            if (!unlocks.empty())
-                                unlocks += ", ";
-                            unlocks += LanguageGetString(ResearchItemDisplayName(other.item));
-                        }
+                        const auto& otherNode = tree.nodes[other];
+                        if (otherNode.tab != node.tab || otherNode.group != node.group || otherNode.item.isNull())
+                            continue;
+                        const auto needs = ResearchTreeRequirements(tree, other);
+                        if (std::find(needs.begin(), needs.end(), index) == needs.end())
+                            continue;
+                        if (!unlocks.empty())
+                            unlocks += ", ";
+                        unlocks += NodeName(tree, other);
                     }
                     if (!unlocks.empty())
                     {
@@ -1578,7 +1913,8 @@ namespace OpenRCT2::Ui::Windows
             {
                 const auto& current = tree.nodes[*tree.current];
                 auto ft = Formatter();
-                ft.Add<StringId>(ResearchItemDisplayName(current.item));
+                const auto name = NodeName(tree, *tree.current);
+                ft.Add<const char*>(name.c_str());
                 drawTextEllipsised(rt, pos, kDetailWidth, STR_RESEARCH_NOW, ft, ink);
                 pos.y += 13;
 
@@ -1586,8 +1922,7 @@ namespace OpenRCT2::Ui::Windows
                 const int32_t barR = pos.x + kDetailWidth - 1;
                 DrawCapsule(rt, pos.x, pos.y, barR, pos.y + 8, palette.accent);
                 DrawCapsule(rt, pos.x + 1, pos.y + 1, barR - 1, pos.y + 7, palette.canvas);
-                const int32_t filled = (kDetailWidth - 2) * static_cast<int32_t>(current.progress)
-                    / static_cast<int32_t>(kResearchNodeDuration);
+                const int32_t filled = (kDetailWidth - 2) * static_cast<int32_t>(current.progress) / static_cast<int32_t>(kResearchNodeDuration);
                 if (filled >= 5)
                     DrawCapsule(rt, pos.x + 1, pos.y + 1, pos.x + filled, pos.y + 7, palette.accent);
                 else if (filled > 0)
@@ -1629,14 +1964,16 @@ namespace OpenRCT2::Ui::Windows
             pos.y += 13;
 
             // The queue: what is being researched first (unnumbered), then each entry behind its position badge.
-            const int32_t bottom = windowPos.y + height - 8;
+            const int32_t bottom = windowPos.y + widgets[WIDX_TREE_SHOW_ABSENT].top - 4;
             if (tree.current && *tree.current < tree.nodes.size())
             {
                 const auto& current = tree.nodes[*tree.current];
                 DrawNowBadge(rt, pos + ScreenCoordsXY{ 8, 6 }, WaitingForMoney(gameState, current).has_value(), 6);
                 ft = Formatter();
-                ft.Add<StringId>(ResearchItemDisplayName(current.item));
-                drawTextEllipsised(rt, pos + ScreenCoordsXY{ 20, 1 }, kDetailWidth - 20, STR_STRINGID, ft, body);
+                const auto name = NodeName(tree, *tree.current);
+                ft.Add<const char*>(name.c_str());
+                drawTextEllipsised(
+                    rt, pos + ScreenCoordsXY{ 20, 1 }, kDetailWidth - 20, STR_STRING, ft, body);
                 pos.y += 17;
             }
             for (size_t i = 0; i < tree.queue.size(); i++)
@@ -1652,8 +1989,10 @@ namespace OpenRCT2::Ui::Windows
                 }
                 DrawQueueBadge(rt, pos + ScreenCoordsXY{ 8, 6 }, i + 1, 6);
                 ft = Formatter();
-                ft.Add<StringId>(ResearchItemDisplayName(tree.nodes[tree.queue[i]].item));
-                drawTextEllipsised(rt, pos + ScreenCoordsXY{ 20, 1 }, kDetailWidth - 20, STR_STRINGID, ft, body);
+                const auto name = NodeName(tree, tree.queue[i]);
+                ft.Add<const char*>(name.c_str());
+                drawTextEllipsised(
+                    rt, pos + ScreenCoordsXY{ 20, 1 }, kDetailWidth - 20, STR_STRING, ft, body);
                 pos.y += 17;
             }
         }
@@ -1700,7 +2039,8 @@ namespace OpenRCT2::Ui::Windows
     {
         const auto& gameState = getGameState();
 
-        auto screenCoords = w->windowPos + ScreenCoordsXY{ 10, w->widgets[WIDX_CURRENTLY_IN_DEVELOPMENT_GROUP].top + 12 };
+        auto screenCoords = w->windowPos
+            + ScreenCoordsXY{ 10, w->widgets[WIDX_CURRENTLY_IN_DEVELOPMENT_GROUP].top + 12 };
 
         if (gameState.researchProgressStage == RESEARCH_STAGE_FINISHED_ALL)
         {

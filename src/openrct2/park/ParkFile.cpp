@@ -1220,7 +1220,7 @@ namespace OpenRCT2
                 // Research tree: older files have none, and get one generated from the lists when research runs.
                 if (version >= kResearchTreeVersion)
                 {
-                    ReadWriteResearchTree(cs, gameState.researchTree);
+                    ReadWriteResearchTree(cs, gameState.researchTree, version);
                     cs.readWrite(gameState.researchAutoPick);
                 }
                 else if (cs.getMode() == OrcaStream::Mode::reading)
@@ -1231,11 +1231,21 @@ namespace OpenRCT2
             });
         }
 
-        static void ReadWriteResearchTree(OrcaStream::ChunkStream& cs, ResearchTree& tree)
+        static void ReadWriteResearchTree(OrcaStream::ChunkStream& cs, ResearchTree& tree, uint32_t version)
         {
-            cs.readWriteVector(tree.nodes, [&cs](ResearchNode& node) {
+            // Version 62 trees have no layout version: they are laid out again when research first runs.
+            const bool hasLayout = version >= kResearchLayoutTreeVersion;
+            tree.layoutVersion = hasLayout ? tree.layoutVersion : 0;
+            if (hasLayout)
+                cs.readWrite(tree.layoutVersion);
+            cs.readWriteVector(tree.nodes, [&cs, hasLayout](ResearchNode& node) {
                 ReadWriteResearchItem(cs, node.item);
                 cs.readWrite(node.tab);
+                if (hasLayout)
+                {
+                    cs.readWrite(node.group);
+                    cs.readWrite(node.slot);
+                }
                 cs.readWrite(node.tier);
                 cs.readWrite(node.column);
                 cs.readWrite(node.parents[0]);
@@ -1260,7 +1270,8 @@ namespace OpenRCT2
                 {
                     for (auto& parent : node.parents)
                     {
-                        if (parent >= static_cast<int16_t>(count))
+                        // A parent must be in an earlier tier, which also rules out loops.
+                        if (parent < 0 || parent >= static_cast<int16_t>(count) || tree.nodes[parent].tier >= node.tier)
                             parent = kResearchNodeNone;
                     }
                 }

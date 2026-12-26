@@ -153,6 +153,7 @@ namespace OpenRCT2::Config
         bool enlargedUi;
         bool touchEnhancements;
         UiStyle uiStyle;
+        bool researchShowAbsent; // grey cards for rides the park does not have
     };
 
     struct Sound
