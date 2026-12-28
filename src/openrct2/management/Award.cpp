@@ -668,21 +668,18 @@ void AwardUpdateAll()
             activeAwardTypes.set(award.type);
         }
 
-        // Check if there was a free award entry
-        if (currentAwards.size() < Limits::kMaxAwards)
+        // Get a random award type not already active. There is no limit to how many are active: as one is added a month at
+        // most, and each lasts five, there are never more than five.
+        AwardType awardType;
+        do
         {
-            // Get a random award type not already active
-            AwardType awardType;
-            do
-            {
-                awardType = static_cast<AwardType>((((ScenarioRand() & 0xFF) * EnumValue(AwardType::count)) >> 8) & 0xFF);
-            } while (activeAwardTypes.has(awardType));
+            awardType = static_cast<AwardType>((((ScenarioRand() & 0xFF) * EnumValue(AwardType::count)) >> 8) & 0xFF);
+        } while (activeAwardTypes.has(awardType));
 
-            // Check if award is deserved
-            if (AwardIsDeserved(gameState, park, awardType, activeAwardTypes))
-            {
-                AwardAdd(awardType);
-            }
+        // Check if award is deserved
+        if (AwardIsDeserved(gameState, park, awardType, activeAwardTypes))
+        {
+            AwardAdd(awardType);
         }
     }
 }
@@ -693,12 +690,6 @@ void AwardGrant(AwardType type)
 
     // Remove award type if already granted
     std::erase_if(currentAwards, [type](const Award& award) { return award.type == type; });
-
-    // Ensure there is space for the award
-    if (currentAwards.size() >= Limits::kMaxAwards)
-    {
-        currentAwards.erase(currentAwards.begin());
-    }
 
     AwardAdd(type);
 }

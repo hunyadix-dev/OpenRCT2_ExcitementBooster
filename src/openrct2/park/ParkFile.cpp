@@ -89,6 +89,7 @@ namespace OpenRCT2
 //      history                 = 0x07,
         research                = 0x08,
         notifications           = 0x09,
+        marketingOpportunities  = 0x0A,
         interface               = 0x20,
         titles                  = 0x30,
         entities                = 0x31,
@@ -215,6 +216,7 @@ namespace OpenRCT2
             ReadWriteParkChunk(gameState, os);
             ReadWriteClimateChunk(gameState, os);
             ReadWriteResearchChunk(gameState, os);
+            ReadWriteMarketingOpportunitiesChunk(gameState, os);
             ReadWriteNotificationsChunk(gameState.park.newsItems, os);
             ReadWriteInterfaceChunk(gameState, os);
             ReadWriteCheatsChunk(gameState, os);
@@ -258,6 +260,7 @@ namespace OpenRCT2
             ReadWriteParkChunk(gameState, os);
             ReadWriteClimateChunk(gameState, os);
             ReadWriteResearchChunk(gameState, os);
+            ReadWriteMarketingOpportunitiesChunk(gameState, os);
             ReadWriteNotificationsChunk(gameState.park.newsItems, os);
             ReadWriteInterfaceChunk(gameState, os);
             ReadWriteCheatsChunk(gameState, os);
@@ -1195,6 +1198,36 @@ namespace OpenRCT2
                         return true;
                     });
                 });
+        }
+
+        void ReadWriteMarketingOpportunitiesChunk(GameState_t& gameState, OrcaStream& os)
+        {
+            auto& state = gameState.park.marketingOpportunities;
+            if (os.getMode() == OrcaStream::Mode::reading)
+                state = {}; // parks from before version 64 have no such chunk
+            const bool hasRideTypes = os.getHeader().forkVersion >= kMarketingRideTypesVersion;
+            os.readWriteChunk(ParkFileChunkType::marketingOpportunities, [&state, hasRideTypes](OrcaStream::ChunkStream& cs) {
+                cs.readWriteVector(state.open, [&cs, hasRideTypes](MarketingOpportunity& opportunity) {
+                    cs.readWrite(opportunity.key);
+                    cs.readWriteVector(opportunity.amounts, [&cs](uint8_t& amount) { cs.readWrite(amount); });
+                    cs.readWrite(opportunity.daysLeft);
+                    cs.readWrite(opportunity.fulfilled);
+                    cs.readWrite(opportunity.rideId);
+                    if (hasRideTypes)
+                        cs.readWrite(opportunity.rideType);
+                });
+                cs.readWriteVector(state.rewards, [&cs, hasRideTypes](MarketingOpportunityReward& reward) {
+                    cs.readWrite(reward.key);
+                    cs.readWrite(reward.rideId);
+                    cs.readWrite(reward.daysLeft);
+                    cs.readWrite(reward.earned);
+                    if (hasRideTypes)
+                        cs.readWrite(reward.rideType);
+                });
+                cs.readWriteVector(state.history, [&cs](std::string& key) { cs.readWrite(key); });
+            });
+            if (os.getMode() == OrcaStream::Mode::reading)
+                MarketingOpportunityValidate(state);
         }
 
         void ReadWriteResearchChunk(GameState_t& gameState, OrcaStream& os)

@@ -42,6 +42,7 @@
 #include "../interface/WindowBase.h"
 #include "../localisation/Formatting.h"
 #include "../localisation/StringIds.h"
+#include "../management/MarketingOpportunity.h"
 #include "../management/NewsItem.h"
 #include "../management/Research.h"
 #include "../management/ResearchTree.h"
@@ -1242,6 +1243,54 @@ static void ConsoleCommandCountObjects(InteractiveConsole& console, [[maybe_unus
     }
 }
 
+// For trying out marketing opportunities: list them, put one on offer, or win an open one. Changes the park directly, so it is
+// not for multiplayer.
+static void ConsoleCommandOpportunities(InteractiveConsole& console, const arguments_t& argv)
+{
+    auto& gameState = getGameState();
+    auto& state = gameState.park.marketingOpportunities;
+    if (argv.empty() || argv[0] == "list")
+    {
+        for (const auto& definition : MarketingOpportunityDefinitions())
+        {
+            const auto isThis = [&definition](const auto& other) { return other.key == definition.key; };
+            const char* status = std::any_of(state.rewards.begin(), state.rewards.end(), isThis) ? "rewarded"
+                : std::any_of(state.open.begin(), state.open.end(), isThis)                      ? "on offer"
+                : MarketingOpportunityIsPossible(gameState, definition)                          ? "possible"
+                                                                                                 : "not possible now";
+            console.WriteLine(std::string(definition.key) + ": " + std::string(definition.title) + " (" + status + ")");
+        }
+        return;
+    }
+    if (Network::GetMode() != Network::Mode::none)
+    {
+        console.WriteLineError("This command is not available in multiplayer.");
+        return;
+    }
+    const auto* definition = argv.size() < 2 ? nullptr : MarketingOpportunityFind(argv[1]);
+    if (definition == nullptr)
+    {
+        console.WriteLineError("opportunities [list | offer <key> | win <key>]");
+        return;
+    }
+    if (argv[0] == "offer")
+    {
+        MarketingOpportunityOffer(gameState, *definition);
+    }
+    else if (argv[0] == "win")
+    {
+        for (size_t i = 0; i < state.open.size(); i++)
+        {
+            if (state.open[i].key == definition->key && !state.open[i].fulfilled)
+            {
+                MarketingOpportunityFulfil(gameState, i, MarketingOpportunityMeasure(gameState, state.open)[i].rideId);
+                return;
+            }
+        }
+        console.WriteLineError("That opportunity is not on offer.");
+    }
+}
+
 static void ConsoleCommandOpen(InteractiveConsole& console, const arguments_t& argv)
 {
     if (!argv.empty())
@@ -1912,6 +1961,9 @@ static constexpr ConsoleCommand console_command_table[] = {
     { "load_park", ConsoleCommandLoadPark, "Load park from save directory or by absolute path", "load_park <filename>" },
     { "object_count", ConsoleCommandCountObjects, "Shows the number of objects of each type in the scenario.", "object_count" },
     { "open", ConsoleCommandOpen, "Opens the window with the give name.", "open <window>." },
+    { "opportunities", ConsoleCommandOpportunities,
+      "Lists the marketing opportunities, puts one on offer, or wins an open one.",
+      "opportunities [list | offer <key> | win <key>]" },
     { "quit", ConsoleCommandClose, "Closes the console.", "quit" },
     { "remove_unused_objects", ConsoleCommandRemoveUnusedObjects, "Removes all the unused objects from the object selection.",
       "remove_unused_objects" },

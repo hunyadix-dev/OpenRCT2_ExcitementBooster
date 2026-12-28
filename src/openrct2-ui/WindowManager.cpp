@@ -210,8 +210,6 @@ public:
         {
             case WindowDetail::banner:
                 return BannerOpen(id);
-            case WindowDetail::newCampaign:
-                return NewCampaignOpen(id);
             case WindowDetail::demolishRide:
                 return RideDemolishPromptOpen(*GetRide(RideId::FromUnderlying(id)));
             case WindowDetail::refurbishRide:
@@ -405,12 +403,6 @@ public:
             case INTENT_ACTION_REFRESH_NEW_RIDES:
                 WindowNewRideInitVars();
                 break;
-
-            case INTENT_ACTION_REFRESH_CAMPAIGN_RIDE_LIST:
-            {
-                WindowCampaignRefreshRides();
-                break;
-            }
 
             case INTENT_ACTION_REFRESH_RIDE_LIST:
             {

@@ -14,6 +14,7 @@
 #include "../management/Award.h"
 #include "../management/Finance.h"
 #include "../management/Marketing.h"
+#include "../management/MarketingOpportunity.h"
 #include "../management/NewsItem.h"
 #include "Location.hpp"
 
@@ -130,7 +131,8 @@ namespace OpenRCT2::Park
         uint8_t peepWarningThrottle[16];
 
         std::vector<Award> currentAwards;
-        std::vector<MarketingCampaign> marketingCampaigns;
+        std::vector<MarketingCampaign> marketingCampaigns; // only in parks from before the opportunities: these run out
+        MarketingOpportunityState marketingOpportunities;
 
         News::Items newsItems;
     };

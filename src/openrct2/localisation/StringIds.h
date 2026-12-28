@@ -1799,6 +1799,11 @@ enum : StringId
     STR_UNABLE_TO_LOAD_FILE = 3010,
     STR_TRACK_DESIGN_INSTALLED_SUCCESSFULLY = 7082,
     STR_TRACK_DESIGN_ALREADY_INSTALLED = 7083,
+    // Marketing opportunities
+    STR_NEWS_OPPORTUNITY_OFFERED = 8013,
+    STR_NEWS_OPPORTUNITY_FULFILLED = 8014,
+    STR_NEWS_OPPORTUNITY_ENDED = 8015,
+    STR_NEWS_OPPORTUNITY_WITHDRAWN = 8042,
 
     // Have to include resource strings (from scenarios and objects) for the time being now that language is partially working
     /* MAX_STR_COUNT = 32768 */ // MAX_STR_COUNT - upper limit for number of strings, not the current count strings

@@ -335,6 +335,7 @@
     <ClInclude Include="management\Award.h" />
     <ClInclude Include="management\Finance.h" />
     <ClInclude Include="management\Marketing.h" />
+    <ClInclude Include="management\MarketingOpportunity.h" />
     <ClInclude Include="management\NewsItem.h" />
     <ClInclude Include="management\Research.h" />
     <ClInclude Include="management\ResearchTree.h" />
@@ -983,6 +984,8 @@
     <ClCompile Include="management\Award.cpp" />
     <ClCompile Include="management\Finance.cpp" />
     <ClCompile Include="management\Marketing.cpp" />
+    <ClCompile Include="management\MarketingOpportunity.cpp" />
+    <ClCompile Include="management\MarketingOpportunityList.cpp" />
     <ClCompile Include="management\NewsItem.cpp" />
     <ClCompile Include="management\Research.cpp" />
     <ClCompile Include="management\ResearchTree.cpp" />

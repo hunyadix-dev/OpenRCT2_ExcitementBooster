@@ -143,6 +143,7 @@ namespace OpenRCT2::GameActions
         }
 
         MarketingCancelCampaignsForRide(_rideIndex);
+        MarketingOpportunityRideDemolished(park, _rideIndex);
 
         auto res = Result();
         res.expenditure = ExpenditureType::rideConstruction;
@@ -162,10 +163,8 @@ namespace OpenRCT2::GameActions
         windowMgr->CloseByNumber(WindowClass::rideConstruction, rideId.ToUnderlying());
         windowMgr->CloseByNumber(WindowClass::ride, rideId.ToUnderlying());
         windowMgr->CloseByNumber(WindowClass::demolishRidePrompt, rideId.ToUnderlying());
-        windowMgr->CloseByClass(WindowClass::newCampaign);
 
         // Refresh windows that display the ride name
-        windowMgr->BroadcastIntent(Intent(INTENT_ACTION_REFRESH_CAMPAIGN_RIDE_LIST));
         windowMgr->BroadcastIntent(Intent(INTENT_ACTION_REFRESH_RIDE_LIST));
         windowMgr->BroadcastIntent(Intent(INTENT_ACTION_REFRESH_GUEST_LIST));
 

@@ -7,6 +7,8 @@
  * OpenRCT2 is licensed under the GNU General Public License version 3.
  *****************************************************************************/
 
+#include "SmoothArt.h"
+
 #include <array>
 #include <openrct2-ui/interface/Dropdown.h>
 #include <openrct2-ui/interface/Graph.h>
@@ -28,9 +30,11 @@
 #include <openrct2/drawing/Rectangle.h>
 #include <openrct2/drawing/Text.h>
 #include <openrct2/interface/Viewport.h>
+#include <openrct2/drawing/UiTheme.h>
 #include <openrct2/localisation/Currency.h>
 #include <openrct2/localisation/Formatting.h>
 #include <openrct2/management/Award.h>
+#include <openrct2/management/MarketingOpportunity.h>
 #include <openrct2/object/PeepAnimationsObject.h>
 #include <openrct2/scenario/Scenario.h>
 #include <openrct2/ui/WindowManager.h>
@@ -1097,11 +1101,16 @@ namespace OpenRCT2::Ui::Windows
 #pragma region Awards page
         void onResizeAwards()
         {
-            WindowSetResize(*this, { 230, 182 }, { 230, 182 });
+            // Room for four awards or opportunity rewards, and more when there are more.
+            const auto& park = getGameState().park;
+            const auto count = static_cast<int32_t>(park.currentAwards.size() + park.marketingOpportunities.rewards.size());
+            const ScreenSize size = { 230, 182 + std::max(count - 4, 0) * 32 };
+            WindowSetResize(*this, size, size);
         }
 
         void onUpdateAwards()
         {
+            onResizeAwards();
             currentFrame++;
             invalidateWidget(WIDX_TAB_7);
         }
@@ -1132,7 +1141,33 @@ namespace OpenRCT2::Ui::Windows
                 screenCoords.y += 32;
             }
 
-            if (currentAwards.empty())
+            // What marketing opportunities have earned brings guests just as awards do.
+            const auto& rewards = getGameState().park.marketingOpportunities.rewards;
+            for (const auto& reward : rewards)
+            {
+                const auto* definition = MarketingOpportunityFind(reward.key);
+                if (definition == nullptr)
+                    continue;
+                for (const auto id : definition->rides)
+                {
+                    if (const auto picture = SmoothArt::BuildPanelPicture(id, 28, UiTheme::contentPalette().canvas))
+                    {
+                        GfxDrawSprite(rt, *picture, screenCoords + ScreenCoordsXY{ 2, 2 });
+                        break;
+                    }
+                }
+                Formatter ft;
+                ft.Add<StringId>(STR_STRING);
+                ft.Add<const char*>(definition->title.data());
+                drawTextEllipsised(rt, screenCoords + ScreenCoordsXY{ 34, 5 }, 186, STR_OPPORTUNITIES_RIDE_NAME, ft);
+                ft = Formatter();
+                ft.Add<uint16_t>(reward.daysLeft);
+                drawText(rt, screenCoords + ScreenCoordsXY{ 34, 17 }, STR_OPPORTUNITIES_AWARD, ft, { FontStyle::small });
+
+                screenCoords.y += 32;
+            }
+
+            if (currentAwards.empty() && rewards.empty())
                 drawText(rt, screenCoords + ScreenCoordsXY{ 6, 6 }, STR_NO_RECENT_AWARDS);
         }
 #pragma endregion

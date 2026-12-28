@@ -108,6 +108,7 @@
     <ClInclude Include="UiContext.h" />
     <ClInclude Include="UiStringIds.h" />
     <ClInclude Include="WindowManager.h" />
+    <ClInclude Include="windows\SmoothArt.h" />
     <ClInclude Include="windows\Windows.h" />
   </ItemGroup>
   <ItemGroup>
@@ -209,7 +210,6 @@
     <ClCompile Include="windows\MazeConstruction.cpp" />
     <ClCompile Include="windows\Multiplayer.cpp" />
     <ClCompile Include="windows\NetworkStatus.cpp" />
-    <ClCompile Include="windows\NewCampaign.cpp" />
     <ClCompile Include="windows\NewRide.cpp" />
     <ClCompile Include="windows\News.cpp" />
     <ClCompile Include="windows\NewsTicker.cpp" />

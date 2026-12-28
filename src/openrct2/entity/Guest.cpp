@@ -3826,7 +3826,12 @@ namespace OpenRCT2
                 ride.totalProfit = AddClamp<money64>(ride.totalProfit, ridePrice);
                 ride.windowInvalidateFlags.set(RideInvalidateFlag::income);
                 spendMoney(paidOnRides, ridePrice, ExpenditureType::parkRideTickets);
+                MarketingOpportunityGuestEnteredRide(ride, ridePrice);
             }
+        }
+        else
+        {
+            MarketingOpportunityGuestEnteredRide(ride, 0);
         }
 
         rideSubState = PeepRideSubState::leaveEntrance;

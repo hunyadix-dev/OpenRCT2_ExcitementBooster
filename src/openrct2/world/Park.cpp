@@ -209,7 +209,8 @@ namespace OpenRCT2::Park
             }
         }
 
-        return probability;
+        // Rewards from marketing opportunities multiply with the awards
+        return MarketingOpportunityApplyGuestBoost(park, probability);
     }
 
     static void generateGuests(ParkData& park, GameState_t& gameState)
@@ -274,6 +275,7 @@ namespace OpenRCT2::Park
         park.suggestedGuestMaximum = 0;
         gameState.researchLastItem = std::nullopt;
         park.marketingCampaigns.clear();
+        park.marketingOpportunities = {};
 
         ResearchResetItems(gameState);
         FinanceInit();

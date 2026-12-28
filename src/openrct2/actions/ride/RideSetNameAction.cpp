@@ -83,7 +83,6 @@ namespace OpenRCT2::GameActions
 
         // Refresh windows that display ride name
         auto windowManager = Ui::GetWindowManager();
-        windowManager->BroadcastIntent(Intent(INTENT_ACTION_REFRESH_CAMPAIGN_RIDE_LIST));
         windowManager->BroadcastIntent(Intent(INTENT_ACTION_REFRESH_RIDE_LIST));
         windowManager->BroadcastIntent(Intent(INTENT_ACTION_REFRESH_GUEST_LIST));
 

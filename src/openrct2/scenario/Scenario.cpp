@@ -299,6 +299,7 @@ static void scenarioUpdateLowRatingDayCount(Park::ParkData& park, GameState_t& g
 static void ScenarioDayUpdate(GameState_t& gameState)
 {
     FinanceUpdateDailyProfit();
+    MarketingOpportunityDayUpdate(gameState);
     PeepUpdateDaysInQueue();
     scenarioUpdateLowRatingDayCount(gameState.park, gameState);
 

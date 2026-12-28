@@ -1753,7 +1753,7 @@ STR_2457    :Show financial accounts
 STR_2458    :Show graph of cash (less loan) over time
 STR_2459    :Show graph of park value over time
 STR_2460    :Show graph of weekly profit
-STR_2461    :Show marketing campaigns
+STR_2461    :Show marketing opportunities
 STR_2462    :Show view of park entrance
 STR_2463    :Show graph of park ratings over time
 STR_2464    :Show graph of guest numbers over time
@@ -3955,3 +3955,33 @@ STR_8009    :History & Adventure
 STR_8010    :Fantasy & Space
 STR_8011    :Other
 STR_8012    :World
+STR_8013    :{TOPAZ}New marketing opportunity: {STRINGID}
+STR_8014    :{TOPAZ}Marketing opportunity “{STRINGID}” taken! {STRINGID} is the talk of the town
+STR_8015    :{TOPAZ}The excitement about “{STRINGID}” has died down
+STR_8016    :Marketing Opportunities
+STR_8017    :{BLACK}On offer
+STR_8018    :{BLACK}Rewards ({COMMA16} of {COMMA16})
+STR_8019    :{COMMA16} days left
+STR_8020    :Nothing on offer. A new opportunity comes up in the middle of each month.
+STR_8021    :None yet. Take an opportunity to earn one.
+STR_8022    :{COMMA16} of {COMMA16} done
+STR_8023    :Won! The reward starts when a place is free.
+STR_8024    :A suitable ride: {STRING}
+STR_8025    :You have none of these yet
+STR_8026    :Best so far: {STRINGID}
+STR_8027    :Best so far: {STRINGID}, but it is not open
+STR_8028    :{COMMA16} / {COMMA16}
+STR_8029    :{COMMA16} / {COMMA16}, {COMMA16} / {COMMA16} kinds
+STR_8030    :Within {COMMA16} tiles of the ride
+STR_8031    :Reward for 4 months: 25% more guests, and 50% extra income from the ride
+STR_8032    :Reward for 4 months: 25% more guests
+STR_8033    :Show the area around the ride
+STR_8034    :Highlight the land that counts for the selected ride
+STR_8035    :{STRINGID}
+STR_8036    :The ride no longer exists, but the guests still come.
+STR_8037    :Sponsors have paid {CURRENCY2DP} so far.
+STR_8038    :25% more guests are coming to the park.
+STR_8039    :50% extra income from {STRINGID}
+STR_8040    :{BLACK}25% more guests, {COMMA16} days left
+STR_8041    :Yours already has a reward: build another type, or wait
+STR_8042    :{TOPAZ}“{STRINGID}” is off the table: that type of ride already has a reward

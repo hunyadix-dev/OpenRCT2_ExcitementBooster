@@ -43,7 +43,6 @@ namespace OpenRCT2
     enum class WindowDetail : uint8_t
     {
         banner,
-        newCampaign,
         demolishRide,
         refurbishRide,
         sign,

@@ -116,7 +116,6 @@ namespace OpenRCT2::Ui::Windows
 
     // Finances
     WindowBase* FinancesOpen();
-    WindowBase* FinancesResearchOpen();
     WindowBase* FinancesMarketingOpen();
 
     // Footpath
@@ -180,10 +179,6 @@ namespace OpenRCT2::Ui::Windows
     // Multiplayer
     WindowBase* MultiplayerOpen();
     void MultiplayerRefreshList();
-
-    // NewCampaign
-    WindowBase* NewCampaignOpen(int16_t campaignType);
-    void WindowCampaignRefreshRides();
 
     // NewRide
     WindowBase* NewRideOpen();

@@ -19,6 +19,7 @@
 #include "../../entity/PatrolArea.h"
 #include "../../entity/Staff.h"
 #include "../../interface/Viewport.h"
+#include "../../management/MarketingOpportunity.h"
 #include "../../object/TerrainEdgeObject.h"
 #include "../../object/TerrainSurfaceObject.h"
 #include "../../paint/Paint.h"
@@ -842,9 +843,12 @@ std::optional<OpenRCT2::Drawing::Colour> GetPatrolAreaTileColour(const CoordsXY&
     return {};
 }
 
+// The patrol areas of staff, and the area around a ride that counts for a marketing opportunity.
 static void PaintPatrolArea(PaintSession& session, const SurfaceElement& element, int32_t height, uint8_t surfaceShape)
 {
     auto colour = GetPatrolAreaTileColour(session.MapPosition);
+    if (!colour && MarketingOpportunityIsHighlighted(session.MapPosition))
+        colour = OpenRCT2::Drawing::Colour::yellow;
     if (colour)
     {
         assert(surfaceShape < std::size(Byte97B444));
