@@ -35,4 +35,7 @@ extern TTFFontSetDescriptor TTFFontNotoSansCJK;
 extern TTFFontSetDescriptor TTFFontNotoNaskhArabic;
 #endif // DISABLE_TTF
 
+// Whether the modern font stands in for the game's own, which is still there for what needs its size.
+bool ModernFontIsActive();
+
 void TryLoadFonts(OpenRCT2::Localisation::LocalisationService& localisationService);

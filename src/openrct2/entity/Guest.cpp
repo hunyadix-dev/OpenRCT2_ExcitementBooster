@@ -2106,7 +2106,7 @@ namespace OpenRCT2
                     }
                 }
 
-                money64 value = ride.value;
+                money64 value = MarketingOpportunityRideWorth(ride);
 
                 // If the value of the ride hasn't yet been calculated, peeps will be willing to pay any amount for the ride.
                 if (value != kRideValueUndefined && !GuestHasVoucherForFreeRide(*this, ride)
@@ -2594,7 +2594,7 @@ namespace OpenRCT2
             return false;
         }
 
-        auto value = ride.value;
+        auto value = MarketingOpportunityRideWorth(ride);
         if (value != kRideValueUndefined)
         {
             if (((value * 2) < ridePrice) && !(getGameState().cheats.ignorePrice))
@@ -2678,13 +2678,14 @@ namespace OpenRCT2
             return -30;
         }
 
+        const auto worth = MarketingOpportunityRideWorth(ride);
         auto ridePrice = RideGetPrice(ride);
-        if (ride.value >= ridePrice)
+        if (worth >= ridePrice)
         {
             return -5;
         }
 
-        if ((ride.value + ((ride.value * guest.happiness) / 256)) >= ridePrice)
+        if ((worth + ((worth * guest.happiness) / 256)) >= ridePrice)
         {
             return -30;
         }
@@ -3826,12 +3827,7 @@ namespace OpenRCT2
                 ride.totalProfit = AddClamp<money64>(ride.totalProfit, ridePrice);
                 ride.windowInvalidateFlags.set(RideInvalidateFlag::income);
                 spendMoney(paidOnRides, ridePrice, ExpenditureType::parkRideTickets);
-                MarketingOpportunityGuestEnteredRide(ride, ridePrice);
             }
-        }
-        else
-        {
-            MarketingOpportunityGuestEnteredRide(ride, 0);
         }
 
         rideSubState = PeepRideSubState::leaveEntrance;

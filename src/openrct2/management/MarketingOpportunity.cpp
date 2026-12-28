@@ -41,7 +41,6 @@
 #include "../world/tile_element/TileElement.h"
 #include "../world/tile_element/TrackElement.h"
 #include "../world/tile_element/WallElement.h"
-#include "Finance.h"
 #include "NewsItem.h"
 #include "Research.h"
 #include "ResearchTreeLayout.h"
@@ -73,23 +72,17 @@ namespace
                });
     }
 
-    // The ride types that have a reward, or have won one that is waiting to start.
+    // The ride types that have a reward.
     std::set<int16_t> RewardedSlots(const MarketingOpportunityState& state)
     {
         std::set<int16_t> slots;
-        const auto add = [&slots](const std::string& rideType, RideId rideId) {
-            if (!rideType.empty())
-                slots.insert(ResearchLayoutFindSlot(Research::EntryType::ride, kRideTypeNull, rideType));
-            else if (const auto* ride = GetRide(rideId); ride != nullptr) // from a park saved before the type was
-                slots.insert(RideSlot(ride->type, ride->subtype));
-        };
-        for (const auto& opportunity : state.open)
-        {
-            if (opportunity.fulfilled)
-                add(opportunity.rideType, opportunity.rideId);
-        }
         for (const auto& reward : state.rewards)
-            add(reward.rideType, reward.rideId);
+        {
+            if (!reward.rideType.empty())
+                slots.insert(ResearchLayoutFindSlot(Research::EntryType::ride, kRideTypeNull, reward.rideType));
+            else if (const auto* ride = GetRide(reward.rideId); ride != nullptr) // from a park saved before the type was
+                slots.insert(RideSlot(ride->type, ride->subtype));
+        }
         return slots;
     }
 
@@ -121,11 +114,10 @@ namespace
         uint8_t amount;
         std::set<SceneryKey> scenery;
         uint16_t count{};
-        std::set<SceneryKey> kinds;
 
         bool isFull() const
         {
-            return count >= amount && kinds.size() >= definition->kinds;
+            return count >= amount;
         }
     };
 
@@ -137,7 +129,7 @@ namespace
         for (size_t i = 0; i < definition.requirements.size(); i++)
         {
             const auto& requirement = definition.requirements[i];
-            RequirementTally tally{ i, &requirement, opportunity.amounts[i], {}, {}, {} };
+            RequirementTally tally{ i, &requirement, opportunity.amounts[i], {}, {} };
             if (requirement.kind != OpportunityRequirementKind::stall)
             {
                 for (const auto id : requirement.objects)
@@ -156,22 +148,20 @@ namespace
 
     // Counts a thing for the first requirement that wants it and is not full.
     template<typename TMatches>
-    void Count(std::vector<RequirementTally>& tallies, const SceneryKey& key, TMatches&& matches)
+    void Count(std::vector<RequirementTally>& tallies, TMatches&& matches)
     {
         for (auto& tally : tallies)
         {
             if (tally.isFull() || !matches(tally))
                 continue;
             tally.count++;
-            if (tally.definition->kinds != 0)
-                tally.kinds.insert(key);
             return;
         }
     }
 
     void CountScenery(std::vector<RequirementTally>& tallies, const SceneryKey& key, bool onGround, bool isTwoTiles)
     {
-        Count(tallies, key, [&](const RequirementTally& tally) {
+        Count(tallies, [&](const RequirementTally& tally) {
             switch (tally.definition->kind)
             {
                 case OpportunityRequirementKind::groundPlanting:
@@ -313,7 +303,7 @@ namespace
                     const auto* addition = path->getAdditionEntry();
                     if (addition == nullptr)
                         break;
-                    Count(tallies, {}, [addition](const RequirementTally& tally) {
+                    Count(tallies, [addition](const RequirementTally& tally) {
                         return (tally.definition->kind == OpportunityRequirementKind::bench
                                 && addition->flags.has(PathAdditionFlag::isBench))
                             || (tally.definition->kind == OpportunityRequirementKind::lamp
@@ -328,7 +318,7 @@ namespace
                         || !stalls.insert(ride->id).second)
                         break;
                     const auto slot = RideSlot(ride->type, ride->subtype);
-                    Count(tallies, {}, [slot](const RequirementTally& tally) {
+                    Count(tallies, [slot](const RequirementTally& tally) {
                         return tally.definition->kind == OpportunityRequirementKind::stall
                             && IsOneOf(slot, tally.definition->objects);
                     });
@@ -347,27 +337,21 @@ namespace
         std::set<RideId> stalls;
         area.forEach([&](const TileCoordsXY& tile) { CountTile(tallies, tile, seenLarge, stalls); });
 
-        MarketingOpportunityProgress progress{ ride.id, ride.status == RideStatus::open, false, {}, {} };
+        MarketingOpportunityProgress progress{ ride.id, ride.status == RideStatus::open, false, {} };
         progress.counts.resize(tallies.size());
-        progress.kinds.resize(tallies.size());
         for (const auto& tally : tallies)
-        {
             progress.counts[tally.index] = tally.count;
-            progress.kinds[tally.index] = static_cast<uint8_t>(tally.kinds.size());
-        }
         return progress;
     }
 
     // Comparable between rides: how much of what an opportunity asks for is there.
-    uint32_t Score(
-        const OpportunityDefinition& definition, const MarketingOpportunity& opportunity,
-        const MarketingOpportunityProgress& progress)
+    uint32_t Score(const MarketingOpportunity& opportunity, const MarketingOpportunityProgress& progress)
     {
         uint32_t score = progress.rideOpen ? 1 : 0;
         for (size_t i = 0; i < progress.counts.size(); i++)
         {
             score += std::min<uint32_t>(progress.counts[i], opportunity.amounts[i]) * 1000 / opportunity.amounts[i];
-            if (progress.isMet(definition, opportunity, i))
+            if (progress.isMet(opportunity, i))
                 score += 10;
         }
         return score;
@@ -394,20 +378,6 @@ namespace
         return ft;
     }
 
-    void StartRewards(MarketingOpportunityState& state)
-    {
-        for (auto it = state.open.begin(); it != state.open.end() && state.rewards.size() < kOpportunityMaxRewards;)
-        {
-            if (!it->fulfilled)
-            {
-                ++it;
-                continue;
-            }
-            state.rewards.push_back({ it->key, it->rideId, kOpportunityDaysReward, 0, it->rideType });
-            it = state.open.erase(it);
-        }
-    }
-
     // Random numbers from a copy of the game's generator: the same for every player, without disturbing the sequence the
     // rest of the game draws from.
     class OpportunityRandom
@@ -428,7 +398,8 @@ namespace
 
     MarketingOpportunity RollOpportunity(GameState_t& gameState, const OpportunityDefinition& definition)
     {
-        MarketingOpportunity opportunity{ std::string(definition.key), {}, kOpportunityDaysOpen, false, RideId::GetNull(), {} };
+        MarketingOpportunity opportunity{ std::string(definition.key), {}, kOpportunityDaysOpen };
+        opportunity.month = static_cast<uint8_t>(gameState.date.GetMonth());
         OpportunityRandom random(gameState);
         for (const auto& requirement : definition.requirements)
             opportunity.amounts.push_back(
@@ -436,55 +407,21 @@ namespace
         return opportunity;
     }
 
-    void OfferRandomOpportunity(GameState_t& gameState)
-    {
-        auto& state = gameState.park.marketingOpportunities;
-        std::vector<const OpportunityDefinition*> possible, fresh, seen;
-        std::vector<MarketingOpportunity> rolled;
-        for (const auto& definition : MarketingOpportunityDefinitions())
-        {
-            const auto isThis = [&definition](const auto& other) { return other.key == definition.key; };
-            if (std::any_of(state.open.begin(), state.open.end(), isThis)
-                || std::any_of(state.rewards.begin(), state.rewards.end(), isThis)
-                || !MarketingOpportunityIsPossible(gameState, definition))
-                continue;
-            possible.push_back(&definition);
-            rolled.push_back(RollOpportunity(gameState, definition));
-        }
-
-        // An opportunity the park already fulfils would be won without doing anything.
-        const auto progress = MarketingOpportunityMeasure(gameState, rolled);
-        for (size_t i = 0; i < possible.size(); i++)
-        {
-            if (progress[i].isComplete(*possible[i], rolled[i]))
-                continue;
-            const bool isRecent = std::find(state.history.begin(), state.history.end(), possible[i]->key)
-                != state.history.end();
-            (isRecent ? seen : fresh).push_back(possible[i]);
-        }
-        const auto& choices = fresh.empty() ? seen : fresh;
-        if (!choices.empty())
-            MarketingOpportunityOffer(gameState, *choices[OpportunityRandom(gameState).below(choices.size())]);
-    }
-
     std::set<std::pair<int32_t, int32_t>> _highlight;
 } // namespace
 
-bool MarketingOpportunityProgress::isMet(
-    const OpportunityDefinition& definition, const MarketingOpportunity& opportunity, size_t requirement) const
+bool MarketingOpportunityProgress::isMet(const MarketingOpportunity& opportunity, size_t requirement) const
 {
-    return !rideId.IsNull() && counts[requirement] >= opportunity.amounts[requirement]
-        && kinds[requirement] >= definition.requirements[requirement].kinds;
+    return !rideId.IsNull() && counts[requirement] >= opportunity.amounts[requirement];
 }
 
-bool MarketingOpportunityProgress::isComplete(
-    const OpportunityDefinition& definition, const MarketingOpportunity& opportunity) const
+bool MarketingOpportunityProgress::isComplete(const MarketingOpportunity& opportunity) const
 {
     if (rideId.IsNull() || !rideOpen)
         return false;
     for (size_t i = 0; i < counts.size(); i++)
     {
-        if (!isMet(definition, opportunity, i))
+        if (!isMet(opportunity, i))
             return false;
     }
     return true;
@@ -500,15 +437,14 @@ const OpportunityDefinition* MarketingOpportunityFind(std::string_view key)
     return nullptr;
 }
 
-std::vector<MarketingOpportunityProgress> MarketingOpportunityMeasure(
-    const GameState_t& gameState, std::span<const MarketingOpportunity> opportunities)
+static std::vector<std::vector<MarketingOpportunityProgress>> MeasureWithout(
+    const GameState_t& gameState, std::span<const MarketingOpportunity> opportunities, const std::set<int16_t>& excludedRides)
 {
     PROFILED_FUNCTION();
 
     // The rides each opportunity could be won with.
     std::vector<std::vector<const Ride*>> candidates(opportunities.size());
     std::vector<bool> isTypeRewarded(opportunities.size());
-    const auto rewarded = RewardedSlots(gameState.park.marketingOpportunities);
     std::set<RideId> wanted;
     for (const auto& ride : RideManager(gameState))
     {
@@ -520,8 +456,7 @@ std::vector<MarketingOpportunityProgress> MarketingOpportunityMeasure(
             const auto* definition = MarketingOpportunityFind(opportunities[i].key);
             if (definition != nullptr && IsOneOf(slot, definition->rides))
             {
-                // Once won, it stays with its ride.
-                if (opportunities[i].fulfilled ? ride.id != opportunities[i].rideId : rewarded.contains(slot))
+                if (excludedRides.contains(slot))
                 {
                     isTypeRewarded[i] = true;
                     continue;
@@ -537,34 +472,81 @@ std::vector<MarketingOpportunityProgress> MarketingOpportunityMeasure(
         areas.emplace(rideId, Area(footprint, gameState.mapSize));
 
     const auto loaded = LoadedScenery();
-    std::vector<MarketingOpportunityProgress> result(opportunities.size());
+    std::vector<std::vector<MarketingOpportunityProgress>> result(opportunities.size());
     for (size_t i = 0; i < opportunities.size(); i++)
     {
         const auto* definition = MarketingOpportunityFind(opportunities[i].key);
         if (definition == nullptr)
+        {
+            result[i].emplace_back();
             continue;
-        result[i].counts.resize(definition->requirements.size());
-        result[i].kinds.resize(definition->requirements.size());
+        }
 
         const auto tallies = PrepareTallies(*definition, opportunities[i], loaded);
-        uint32_t best = 0;
         for (const auto* ride : candidates[i])
         {
             const auto area = areas.find(ride->id);
             if (area == areas.end())
                 continue; // nothing built yet
-            auto progress = MeasureRide(tallies, *ride, area->second);
-            // A complete ride always wins from one that has everything but is closed.
-            const auto score = 1 + Score(*definition, opportunities[i], progress);
-            if (score > best)
-            {
-                best = score;
-                result[i] = std::move(progress);
-            }
+            result[i].push_back(MeasureRide(tallies, *ride, area->second));
         }
-        result[i].rideTypeRewarded = result[i].rideId.IsNull() && isTypeRewarded[i];
+        // A complete ride always comes before one that has everything but is closed.
+        std::stable_sort(result[i].begin(), result[i].end(), [&](const auto& a, const auto& b) {
+            return Score(opportunities[i], a) > Score(opportunities[i], b);
+        });
+        if (result[i].empty())
+        {
+            auto& none = result[i].emplace_back();
+            none.counts.resize(definition->requirements.size());
+            none.rideTypeRewarded = isTypeRewarded[i];
+        }
     }
     return result;
+}
+
+std::vector<std::vector<MarketingOpportunityProgress>> MarketingOpportunityMeasureRides(
+    const GameState_t& gameState, std::span<const MarketingOpportunity> opportunities)
+{
+    return MeasureWithout(gameState, opportunities, RewardedSlots(gameState.park.marketingOpportunities));
+}
+
+std::vector<MarketingOpportunityProgress> MarketingOpportunityMeasure(
+    const GameState_t& gameState, std::span<const MarketingOpportunity> opportunities)
+{
+    std::vector<MarketingOpportunityProgress> result;
+    for (auto& rides : MarketingOpportunityMeasureRides(gameState, opportunities))
+        result.push_back(std::move(rides.front()));
+    return result;
+}
+
+static void OfferRandomOpportunity(GameState_t& gameState)
+{
+    auto& state = gameState.park.marketingOpportunities;
+    std::vector<const OpportunityDefinition*> possible, fresh, seen;
+    std::vector<MarketingOpportunity> rolled;
+    for (const auto& definition : MarketingOpportunityDefinitions())
+    {
+        const auto isThis = [&definition](const auto& other) { return other.key == definition.key; };
+        if (std::any_of(state.open.begin(), state.open.end(), isThis)
+            || std::any_of(state.rewards.begin(), state.rewards.end(), isThis)
+            || !MarketingOpportunityIsPossible(gameState, definition))
+            continue;
+        possible.push_back(&definition);
+        rolled.push_back(RollOpportunity(gameState, definition));
+    }
+
+    // One the park already fulfils would be won without doing anything, if need be when the reward of that ride ends.
+    const auto progress = MeasureWithout(gameState, rolled, {});
+    for (size_t i = 0; i < possible.size(); i++)
+    {
+        if (progress[i].front().isComplete(rolled[i]))
+            continue;
+        const bool isRecent = std::find(state.history.begin(), state.history.end(), possible[i]->key) != state.history.end();
+        (isRecent ? seen : fresh).push_back(possible[i]);
+    }
+    const auto& choices = fresh.empty() ? seen : fresh;
+    if (!choices.empty())
+        MarketingOpportunityOffer(gameState, *choices[OpportunityRandom(gameState).below(choices.size())]);
 }
 
 std::vector<TileCoordsXY> MarketingOpportunityArea(const GameState_t& gameState, RideId rideId)
@@ -639,10 +621,9 @@ static bool IsPossibleWithout(
                                    objectManager.GetLoadedObject(type, index)->GetLegacyData()));
                 });
             }
-            const auto available = std::count_if(
-                requirement.objects.begin(), requirement.objects.end(),
-                [&loaded](std::string_view id) { return loaded.contains(id); });
-            return available >= std::max<int32_t>(1, requirement.kinds);
+            return std::any_of(requirement.objects.begin(), requirement.objects.end(), [&loaded](std::string_view id) {
+                return loaded.contains(id);
+            });
         });
 }
 
@@ -655,6 +636,10 @@ void MarketingOpportunityOffer(GameState_t& gameState, const OpportunityDefiniti
 {
     auto& state = gameState.park.marketingOpportunities;
     auto opportunity = RollOpportunity(gameState, definition);
+    if (state.nextSource >= kOpportunitySources)
+        state.nextSource = static_cast<uint8_t>(OpportunityRandom(gameState).below(kOpportunitySources));
+    opportunity.source = state.nextSource;
+    state.nextSource = (state.nextSource + 1) % kOpportunitySources;
 
     std::erase_if(state.open, [&definition](const MarketingOpportunity& other) { return other.key == definition.key; });
     if (state.open.size() >= kOpportunityMaxOpen)
@@ -670,43 +655,76 @@ void MarketingOpportunityOffer(GameState_t& gameState, const OpportunityDefiniti
     InvalidateWindow();
 }
 
+// The tickets cost more while guests find the ride worth more, or the reward would only be for who thinks of it.
+static void RaiseTicketPrice(const Park::ParkData& park, MarketingOpportunityReward& reward, Ride& ride)
+{
+    if (!ride.isRide() || ride.price[0] <= 0 || !Park::RidePricesUnlocked(park))
+        return;
+    const auto raised = std::min<money64>((ride.price[0] * kOpportunityRideWorthPercent + 50) / 100, kRideMaxPrice);
+    if (raised <= ride.price[0])
+        return;
+    reward.priceBefore = ride.price[0];
+    reward.priceRaised = raised;
+    ride.price[0] = raised;
+    Ui::GetWindowManager()->InvalidateByNumber(WindowClass::ride, ride.id.ToUnderlying());
+}
+
+// Back to what it was. If the player has changed the price meanwhile, by as much as it went up, but not below that.
+static bool LowerTicketPrice(const MarketingOpportunityReward& reward)
+{
+    auto* ride = GetRide(reward.rideId);
+    if (ride == nullptr || reward.priceRaised == 0 || ride->price[0] <= reward.priceBefore)
+        return false;
+    ride->price[0] = ride->price[0] == reward.priceRaised
+        ? reward.priceBefore
+        : std::max(reward.priceBefore, ride->price[0] * 100 / kOpportunityRideWorthPercent);
+    Ui::GetWindowManager()->InvalidateByNumber(WindowClass::ride, ride->id.ToUnderlying());
+    return true;
+}
+
+static void NotifyEnded(const MarketingOpportunityReward& reward, bool isPriceLowered)
+{
+    auto ft = TitleFormatter(reward.key);
+    if (const auto* ride = GetRide(reward.rideId); isPriceLowered && ride != nullptr)
+    {
+        ride->formatNameTo(ft);
+        ft.Add<money64>(ride->price[0]);
+        Notify(STR_NEWS_OPPORTUNITY_ENDED_PRICE, ft);
+        return;
+    }
+    Notify(STR_NEWS_OPPORTUNITY_ENDED, ft);
+}
+
 void MarketingOpportunityFulfil(GameState_t& gameState, size_t index, RideId rideId)
 {
     auto& state = gameState.park.marketingOpportunities;
-    auto& opportunity = state.open[index];
-    opportunity.fulfilled = true;
-    opportunity.rideId = rideId;
+    const bool hasMoney = !(gameState.park.flags.has(ParkFlag::noMoney));
+    const auto& opportunity = state.open[index];
+    MarketingOpportunityReward reward{ opportunity.key, rideId, kOpportunityDaysGuests };
+    reward.incomeDaysLeft = hasMoney ? kOpportunityDaysIncome : 0;
+    reward.source = opportunity.source;
+    reward.month = opportunity.month;
+    state.open.erase(state.open.begin() + index);
 
-    auto ft = TitleFormatter(opportunity.key);
-    if (const auto* ride = GetRide(rideId); ride != nullptr)
+    auto ft = TitleFormatter(reward.key);
+    if (auto* ride = GetRide(rideId); ride != nullptr)
     {
         ride->formatNameTo(ft);
+        if (hasMoney)
+            RaiseTicketPrice(gameState.park, reward, *ride);
+        ft.Add<money64>(ride->price[0]);
         const auto slot = RideSlot(ride->type, ride->subtype);
-        if (const auto* definition = MarketingOpportunityFind(opportunity.key); definition != nullptr)
+        if (const auto* definition = MarketingOpportunityFind(reward.key); definition != nullptr)
         {
             for (const auto id : definition->rides)
             {
                 if (ResearchLayoutFindSlot(Research::EntryType::ride, kRideTypeNull, id) == slot)
-                    opportunity.rideType = id;
+                    reward.rideType = id;
             }
         }
     }
-    Notify(STR_NEWS_OPPORTUNITY_FULFILLED, ft);
-
-    // Others on offer that only rides of this type could win would run out before the reward does.
-    std::set<std::string> withdrawn;
-    for (const auto& other : state.open)
-    {
-        const auto* definition = MarketingOpportunityFind(other.key);
-        if (!other.fulfilled && definition != nullptr && !MarketingOpportunityIsPossible(gameState, *definition)
-            && IsPossibleWithout(gameState, *definition, {}))
-            withdrawn.insert(other.key);
-    }
-    for (const auto& key : withdrawn)
-        Notify(STR_NEWS_OPPORTUNITY_WITHDRAWN, TitleFormatter(key));
-    std::erase_if(state.open, [&withdrawn](const MarketingOpportunity& other) { return withdrawn.contains(other.key); });
-
-    StartRewards(state);
+    Notify(reward.priceRaised != 0 ? STR_NEWS_OPPORTUNITY_FULFILLED_PRICE : STR_NEWS_OPPORTUNITY_FULFILLED, ft);
+    state.rewards.push_back(std::move(reward));
     InvalidateWindow();
 }
 
@@ -719,28 +737,28 @@ void MarketingOpportunityDayUpdate(GameState_t& gameState)
     // The cheat that kept campaigns running keeps the rewards running.
     if (!gameState.cheats.neverendingMarketing)
     {
-        for (auto it = state.rewards.begin(); it != state.rewards.end();)
+        const auto bringsGuests = MarketingOpportunityBringsGuests(state);
+        for (size_t i = 0; i < state.rewards.size(); i++)
         {
-            if (it->daysLeft > 1)
-            {
-                it->daysLeft--;
-                ++it;
-                continue;
-            }
-            const auto key = it->key;
-            it = state.rewards.erase(it);
-            Notify(STR_NEWS_OPPORTUNITY_ENDED, TitleFormatter(key));
+            auto& reward = state.rewards[i];
+            if (bringsGuests[i])
+                reward.guestDaysLeft--;
+            const bool hadIncome = reward.incomeDaysLeft > 0;
+            if (hadIncome)
+                reward.incomeDaysLeft--;
+            if (reward.incomeDaysLeft == 0 && (hadIncome || reward.guestDaysLeft == 0))
+                NotifyEnded(reward, hadIncome && LowerTicketPrice(reward));
         }
+        std::erase_if(
+            state.rewards, [](const auto& reward) { return reward.guestDaysLeft == 0 && reward.incomeDaysLeft == 0; });
     }
-    StartRewards(state);
 
     // The oldest first, and counted again after each: a win rules out other rides of its type.
     const auto winNext = [&gameState, &state] {
         const auto progress = MarketingOpportunityMeasure(gameState, state.open);
         for (size_t i = 0; i < state.open.size(); i++)
         {
-            const auto& opportunity = state.open[i];
-            if (!opportunity.fulfilled && progress[i].isComplete(*MarketingOpportunityFind(opportunity.key), opportunity))
+            if (progress[i].isComplete(state.open[i]))
             {
                 MarketingOpportunityFulfil(gameState, i, progress[i].rideId);
                 return true;
@@ -752,54 +770,62 @@ void MarketingOpportunityDayUpdate(GameState_t& gameState)
     {
     }
 
-    std::erase_if(
-        state.open, [](MarketingOpportunity& opportunity) { return !opportunity.fulfilled && --opportunity.daysLeft == 0; });
+    std::erase_if(state.open, [](MarketingOpportunity& opportunity) { return --opportunity.daysLeft == 0; });
 
-    // Won opportunities that wait for a reward place can take up all places; none is thrown out for a new offer.
-    if (gameState.date.GetDay() == kOpportunityOfferDay && state.open.size() < kOpportunityMaxOpen)
+    const auto& date = gameState.date;
+    if (date.GetMonth() % kOpportunityOfferMonths == 0 && date.GetDay() == kOpportunityOfferDay
+        && state.open.size() < kOpportunityMaxOpen)
         OfferRandomOpportunity(gameState);
     InvalidateWindow();
 }
 
+int32_t MarketingOpportunityDaysUntilOffer(const GameState_t& gameState)
+{
+    int32_t month = gameState.date.GetMonth(), day = gameState.date.GetDay(), days = 0;
+    do
+    {
+        days++;
+        if (++day >= Date::GetDaysInMonth(month))
+        {
+            day = 0;
+            month = (month + 1) % MONTH_COUNT;
+        }
+    } while (month % kOpportunityOfferMonths != 0 || day != kOpportunityOfferDay);
+    return days;
+}
+
+std::vector<bool> MarketingOpportunityBringsGuests(const MarketingOpportunityState& state)
+{
+    std::vector<bool> result;
+    size_t count = 0;
+    for (const auto& reward : state.rewards)
+        result.push_back(reward.guestDaysLeft > 0 && ++count <= kOpportunityMaxGuestRewards);
+    return result;
+}
+
 uint32_t MarketingOpportunityApplyGuestBoost(const Park::ParkData& park, uint32_t probability)
 {
-    for (size_t i = 0; i < park.marketingOpportunities.rewards.size(); i++)
-        probability += probability / 4;
+    for (const bool bringsGuests : MarketingOpportunityBringsGuests(park.marketingOpportunities))
+    {
+        if (bringsGuests)
+            probability += probability / 4;
+    }
     return probability;
 }
 
-void MarketingOpportunityGuestEnteredRide(Ride& ride, money64 paid)
+money64 MarketingOpportunityRideWorth(const Ride& ride)
 {
-    auto& park = getGameState().park;
-    if (park.flags.has(ParkFlag::noMoney))
-        return;
-
-    // Where guests pay at the gate, rides are free: the sponsor goes by what the ride is worth to them instead.
-    auto base = paid;
-    if (!Park::RidePricesUnlocked(park) && ride.value != kRideValueUndefined)
-        base = ride.value;
-    const money64 share = base * kOpportunityIncomePercent / 100;
-    if (share <= 0)
-        return;
-
-    for (auto& reward : park.marketingOpportunities.rewards)
-    {
-        if (reward.rideId != ride.id)
-            continue;
-        reward.earned = AddClamp<money64>(reward.earned, share);
-        ride.totalProfit = AddClamp<money64>(ride.totalProfit, share);
-        ride.windowInvalidateFlags.set(RideInvalidateFlag::income);
-        FinancePayment(-share, ExpenditureType::parkRideTickets);
-    }
+    if (ride.value == kRideValueUndefined)
+        return ride.value;
+    const auto& rewards = getGameState().park.marketingOpportunities.rewards;
+    const bool isRewarded = std::any_of(rewards.begin(), rewards.end(), [&ride](const auto& reward) {
+        return reward.rideId == ride.id && reward.incomeDaysLeft > 0;
+    });
+    return isRewarded ? ride.value * kOpportunityRideWorthPercent / 100 : ride.value;
 }
 
 void MarketingOpportunityRideDemolished(Park::ParkData& park, RideId rideId)
 {
-    for (auto& opportunity : park.marketingOpportunities.open)
-    {
-        if (opportunity.rideId == rideId)
-            opportunity.rideId = RideId::GetNull();
-    }
     for (auto& reward : park.marketingOpportunities.rewards)
     {
         if (reward.rideId == rideId)
@@ -816,14 +842,17 @@ void MarketingOpportunityValidate(MarketingOpportunityState& state)
             || std::find(opportunity.amounts.begin(), opportunity.amounts.end(), 0) != opportunity.amounts.end();
     });
     std::erase_if(state.rewards, [](const MarketingOpportunityReward& reward) {
-        return MarketingOpportunityFind(reward.key) == nullptr || reward.daysLeft == 0;
+        return MarketingOpportunityFind(reward.key) == nullptr || (reward.guestDaysLeft == 0 && reward.incomeDaysLeft == 0);
     });
 
     // The times may have been longer when the park was saved. Left as they are, old offers would keep new ones out.
     for (auto& opportunity : state.open)
         opportunity.daysLeft = std::min(opportunity.daysLeft, kOpportunityDaysOpen);
     for (auto& reward : state.rewards)
-        reward.daysLeft = std::min(reward.daysLeft, kOpportunityDaysReward);
+    {
+        reward.guestDaysLeft = std::min(reward.guestDaysLeft, kOpportunityDaysGuests);
+        reward.incomeDaysLeft = std::min(reward.incomeDaysLeft, kOpportunityDaysIncome);
+    }
 }
 
 void MarketingOpportunitySetHighlight(std::vector<TileCoordsXY>&& tiles)

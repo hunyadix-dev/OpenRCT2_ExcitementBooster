@@ -9,6 +9,7 @@
 
 #include "SmoothArt.h"
 
+#include <map>
 #include <openrct2-ui/interface/Graph.h>
 #include <openrct2-ui/interface/Widget.h>
 #include <openrct2-ui/interface/Window.h>
@@ -44,12 +45,16 @@
 #include <openrct2/ride/RideData.h>
 #include <openrct2/ride/ShopItem.h>
 #include <openrct2/ui/WindowManager.h>
+#include <openrct2/world/Park.h>
 
 namespace OpenRCT2::Ui::Windows
 {
     using namespace OpenRCT2::Drawing;
 
     using Park::ParkData;
+
+    // There can be more rewards than offers: those won at once, and those offered while they run.
+    static constexpr size_t kOpportunityRewardCards = 8; // more than can run at a time
 
     enum
     {
@@ -83,8 +88,10 @@ namespace OpenRCT2::Ui::Windows
         WIDX_OPPORTUNITY_1 = WIDX_TAB_CONTENT,
         WIDX_OPPORTUNITY_LAST = WIDX_OPPORTUNITY_1 + kOpportunityMaxOpen - 1,
         WIDX_OPPORTUNITY_REWARD_1,
-        WIDX_OPPORTUNITY_REWARD_LAST = WIDX_OPPORTUNITY_REWARD_1 + kOpportunityMaxRewards - 1,
+        WIDX_OPPORTUNITY_REWARD_LAST = WIDX_OPPORTUNITY_REWARD_1 + kOpportunityRewardCards - 1,
         WIDX_OPPORTUNITY_SHOW_AREA,
+        WIDX_OPPORTUNITY_PREVIOUS_RIDE,
+        WIDX_OPPORTUNITY_NEXT_RIDE,
     };
 
 #pragma region Measurements
@@ -95,23 +102,38 @@ namespace OpenRCT2::Ui::Windows
     static constexpr ScreenSize kWindowSizeGraphs = { 530, 257 };
     static constexpr ScreenSize kTabContentSizeGraphs = kWindowSizeGraphs - ScreenSize(0, kTabBarHeight);
 
-    static constexpr ScreenSize kWindowSizeOpportunities = { 640, 376 };
+    static constexpr ScreenSize kWindowSizeOpportunities = { 640, 420 };
     static constexpr ScreenSize kTabContentSizeOpportunities = kWindowSizeOpportunities - ScreenSize(0, kTabBarHeight);
 
-    // Opportunity page: a list of cards on the left, the selected one in full on the right.
+    // Opportunity page: a list of cards on the left, the selected one in full on a white panel on the right.
     static constexpr int32_t kOpportunityListLeft = 8;
     static constexpr int32_t kOpportunityListWidth = 214;
-    static constexpr int32_t kOpportunityListTop = 64;
+    static constexpr int32_t kOpportunityListTop = 67;
     static constexpr int32_t kOpportunityCardHeight = 48;
     static constexpr int32_t kOpportunityCardStride = kOpportunityCardHeight + 4;
     static constexpr int32_t kOpportunityRewardsTop = kOpportunityListTop
-        + static_cast<int32_t>(kOpportunityMaxOpen) * kOpportunityCardStride + 22;
-    static constexpr int32_t kOpportunityDetailLeft = kOpportunityListLeft + kOpportunityListWidth + 14;
-    static constexpr int32_t kOpportunityDetailWidth = kWindowSizeOpportunities.width - kOpportunityDetailLeft - 10;
-    static constexpr int32_t kOpportunityRowHeight = 36;
-    static constexpr int32_t kOpportunityLineHeight = 11; // of the small font
+        + static_cast<int32_t>(kOpportunityMaxOpen) * kOpportunityCardStride + 23;
+    static constexpr int32_t kOpportunityRewardHeight = 30;
+    static constexpr int32_t kOpportunityRewardStride = kOpportunityRewardHeight + 3;
+    static constexpr int32_t kOpportunityBonusesHeight = 27; // the line below both lists
+    static constexpr int32_t kOpportunityPanelLeft = kOpportunityListLeft + kOpportunityListWidth + 8;
+    static constexpr int32_t kOpportunityPanelTop = 52;
+    static constexpr int32_t kOpportunityPanelMargin = 8;
+    static constexpr int32_t kOpportunityDetailLeft = kOpportunityPanelLeft + 11;
+    static constexpr int32_t kOpportunityDetailRight = kWindowSizeOpportunities.width - kOpportunityPanelMargin - 12;
+    static constexpr int32_t kOpportunityDetailWidth = kOpportunityDetailRight - kOpportunityDetailLeft;
+    static constexpr int32_t kOpportunityTextLeft = kOpportunityDetailLeft + 19; // beside the tick boxes
+    static constexpr int32_t kOpportunityLineHeight = 11;                        // of the small font
+    static constexpr int32_t kOpportunityNameHeight = 12;                        // of the medium font
     static constexpr int32_t kOpportunityPictureSize = 28;
-    static constexpr size_t kOpportunityPicturesPerRow = 3;
+    static constexpr int32_t kOpportunityPictureStride = kOpportunityPictureSize + 6;
+    static constexpr size_t kOpportunityPicturesPerRow = 3; // of rides
+    static constexpr size_t kOpportunityExamplesPerRow = 2; // of what to place
+    static constexpr int32_t kOpportunityExamplesLeft = kOpportunityDetailRight
+        - static_cast<int32_t>(kOpportunityExamplesPerRow) * kOpportunityPictureStride;
+    static constexpr int32_t kOpportunityBarWidth = kOpportunityExamplesLeft - kOpportunityTextLeft - 52; // room for "12 / 12"
+    static constexpr ScreenSize kOpportunityButtonSize = { 88, 15 };
+    static constexpr PaletteIndex kOpportunityPaper = static_cast<PaletteIndex>(255); // white
 
 #pragma endregion
 
@@ -153,11 +175,19 @@ namespace OpenRCT2::Ui::Windows
         makeWidget({kOpportunityListLeft, kOpportunityListTop + 0 * kOpportunityCardStride}, {kOpportunityListWidth, kOpportunityCardHeight}, WidgetType::custom, WindowColour::secondary),
         makeWidget({kOpportunityListLeft, kOpportunityListTop + 1 * kOpportunityCardStride}, {kOpportunityListWidth, kOpportunityCardHeight}, WidgetType::custom, WindowColour::secondary),
         makeWidget({kOpportunityListLeft, kOpportunityListTop + 2 * kOpportunityCardStride}, {kOpportunityListWidth, kOpportunityCardHeight}, WidgetType::custom, WindowColour::secondary),
-        makeWidget({kOpportunityListLeft, kOpportunityRewardsTop + 0 * kOpportunityCardStride}, {kOpportunityListWidth, kOpportunityCardHeight}, WidgetType::custom, WindowColour::secondary),
-        makeWidget({kOpportunityListLeft, kOpportunityRewardsTop + 1 * kOpportunityCardStride}, {kOpportunityListWidth, kOpportunityCardHeight}, WidgetType::custom, WindowColour::secondary),
-        Widgets::Checkbox({kOpportunityDetailLeft, kWindowSizeOpportunities.height - 20}, {kOpportunityDetailWidth, 12}, WindowColour::secondary, STR_OPPORTUNITIES_SHOW_AREA, STR_OPPORTUNITIES_SHOW_AREA_TIP)
+        makeWidget({kOpportunityListLeft, kOpportunityRewardsTop + 0 * kOpportunityRewardStride}, {kOpportunityListWidth, kOpportunityRewardHeight}, WidgetType::custom, WindowColour::secondary),
+        makeWidget({kOpportunityListLeft, kOpportunityRewardsTop + 1 * kOpportunityRewardStride}, {kOpportunityListWidth, kOpportunityRewardHeight}, WidgetType::custom, WindowColour::secondary),
+        makeWidget({kOpportunityListLeft, kOpportunityRewardsTop + 2 * kOpportunityRewardStride}, {kOpportunityListWidth, kOpportunityRewardHeight}, WidgetType::custom, WindowColour::secondary),
+        makeWidget({kOpportunityListLeft, kOpportunityRewardsTop + 3 * kOpportunityRewardStride}, {kOpportunityListWidth, kOpportunityRewardHeight}, WidgetType::custom, WindowColour::secondary),
+        makeWidget({kOpportunityListLeft, kOpportunityRewardsTop + 4 * kOpportunityRewardStride}, {kOpportunityListWidth, kOpportunityRewardHeight}, WidgetType::custom, WindowColour::secondary),
+        makeWidget({kOpportunityListLeft, kOpportunityRewardsTop + 5 * kOpportunityRewardStride}, {kOpportunityListWidth, kOpportunityRewardHeight}, WidgetType::custom, WindowColour::secondary),
+        makeWidget({kOpportunityListLeft, kOpportunityRewardsTop + 6 * kOpportunityRewardStride}, {kOpportunityListWidth, kOpportunityRewardHeight}, WidgetType::custom, WindowColour::secondary),
+        makeWidget({kOpportunityListLeft, kOpportunityRewardsTop + 7 * kOpportunityRewardStride}, {kOpportunityListWidth, kOpportunityRewardHeight}, WidgetType::custom, WindowColour::secondary),
+        makeWidget({kOpportunityDetailRight - kOpportunityButtonSize.width, 0}, kOpportunityButtonSize, WidgetType::custom, WindowColour::secondary, kStringIdNone, STR_OPPORTUNITIES_SHOW_AREA_TIP),
+        makeWidget({kOpportunityTextLeft, 0}, {11, 12}, WidgetType::custom, WindowColour::secondary, kStringIdNone, STR_OPPORTUNITIES_PREVIOUS_RIDE_TIP),
+        makeWidget({kOpportunityTextLeft, 0}, {11, 12}, WidgetType::custom, WindowColour::secondary, kStringIdNone, STR_OPPORTUNITIES_NEXT_RIDE_TIP)
     );
-    static_assert(kOpportunityMaxOpen == 3 && kOpportunityMaxRewards == 2, "One card widget per opportunity and reward.");
+    static_assert(kOpportunityMaxOpen == 3 && kOpportunityRewardCards == 8, "One widget per card.");
     // clang-format on
 
     static constexpr std::span<const Widget> _windowFinancesPageWidgets[] = {
@@ -219,8 +249,9 @@ namespace OpenRCT2::Ui::Windows
 
         // Opportunity page
         std::string _opportunityKey; // of the selected opportunity or reward
-        std::vector<MarketingOpportunityProgress> _opportunityProgress; // of the open ones, in the same order
-        std::vector<std::string> _opportunityMeasured;                  // their keys
+        std::vector<std::vector<MarketingOpportunityProgress>> _opportunityProgress; // of the open ones, for every ride
+        std::vector<std::string> _opportunityMeasured;                               // their keys
+        std::map<std::string, RideId> _opportunityRides;                             // the ones chosen to count around
         int32_t _opportunityTicks = 0;
         bool _opportunityShowArea = false;
 
@@ -660,23 +691,36 @@ namespace OpenRCT2::Ui::Windows
             return it == rewards.end() ? nullptr : &*it;
         }
 
-        // The ride the selected opportunity is furthest along with, or the one a reward belongs to.
-        RideId selectedOpportunityRide() const
+        // How far an open opportunity is with the ride chosen for it, or else with the one that is furthest along.
+        const MarketingOpportunityProgress* opportunityProgress(const MarketingOpportunity& opportunity) const
         {
-            if (const auto* reward = selectedReward(); reward != nullptr)
-                return reward->rideId;
+            const auto index = static_cast<size_t>(&opportunity - _parkData.marketingOpportunities.open.data());
+            if (index >= _opportunityProgress.size()
+                || _opportunityProgress[index].front().counts.size() != opportunity.amounts.size())
+                return nullptr;
+            const auto& rides = _opportunityProgress[index];
+            if (const auto chosen = _opportunityRides.find(opportunity.key); chosen != _opportunityRides.end())
+            {
+                for (const auto& progress : rides)
+                {
+                    if (progress.rideId == chosen->second)
+                        return &progress;
+                }
+            }
+            return &rides.front();
+        }
+
+        const MarketingOpportunityProgress* selectedProgress() const
+        {
             const auto* opportunity = selectedOpportunity();
-            if (opportunity == nullptr)
-                return RideId::GetNull();
-            const auto index = static_cast<size_t>(opportunity - _parkData.marketingOpportunities.open.data());
-            return index < _opportunityProgress.size() ? _opportunityProgress[index].rideId : RideId::GetNull();
+            return opportunity == nullptr ? nullptr : opportunityProgress(*opportunity);
         }
 
         void refreshOpportunities()
         {
             _opportunityTicks = 0;
             const auto& state = _parkData.marketingOpportunities;
-            _opportunityProgress = MarketingOpportunityMeasure(getGameState(), state.open);
+            _opportunityProgress = MarketingOpportunityMeasureRides(getGameState(), state.open);
             _opportunityMeasured.clear();
             for (const auto& opportunity : state.open)
                 _opportunityMeasured.push_back(opportunity.key);
@@ -686,12 +730,29 @@ namespace OpenRCT2::Ui::Windows
                     : !state.rewards.empty()          ? state.rewards.front().key
                                                       : std::string{};
             }
-            const auto opportunityRide = selectedOpportunityRide();
-            if (_opportunityShowArea && !opportunityRide.IsNull())
-                MarketingOpportunitySetHighlight(MarketingOpportunityArea(getGameState(), opportunityRide));
+
+            const auto* progress = selectedProgress();
+            if (_opportunityShowArea && progress != nullptr && !progress->rideId.IsNull())
+                MarketingOpportunitySetHighlight(MarketingOpportunityArea(getGameState(), progress->rideId));
             else
                 MarketingOpportunitySetHighlight({});
             invalidate();
+        }
+
+        // Rides are gone through in the order they were built, whichever is furthest along.
+        void chooseOpportunityRide(int32_t step)
+        {
+            const auto* opportunity = selectedOpportunity();
+            const auto* progress = selectedProgress();
+            if (progress == nullptr)
+                return;
+            std::vector<RideId> rides;
+            for (const auto& other : _opportunityProgress[opportunity - _parkData.marketingOpportunities.open.data()])
+                rides.push_back(other.rideId);
+            std::sort(rides.begin(), rides.end());
+            const auto count = static_cast<int32_t>(rides.size());
+            const auto current = static_cast<int32_t>(std::find(rides.begin(), rides.end(), progress->rideId) - rides.begin());
+            _opportunityRides[opportunity->key] = rides[(current + step + count) % count];
         }
 
         void onMouseUpMarketing(WidgetIndex widgetIndex)
@@ -700,6 +761,10 @@ namespace OpenRCT2::Ui::Windows
             if (widgetIndex == WIDX_OPPORTUNITY_SHOW_AREA)
             {
                 _opportunityShowArea = !_opportunityShowArea;
+            }
+            else if (widgetIndex == WIDX_OPPORTUNITY_PREVIOUS_RIDE || widgetIndex == WIDX_OPPORTUNITY_NEXT_RIDE)
+            {
+                chooseOpportunityRide(widgetIndex == WIDX_OPPORTUNITY_NEXT_RIDE ? 1 : -1);
             }
             else if (widgetIndex >= WIDX_OPPORTUNITY_1 && widgetIndex <= WIDX_OPPORTUNITY_LAST)
             {
@@ -727,10 +792,165 @@ namespace OpenRCT2::Ui::Windows
 
             for (size_t i = 0; i < kOpportunityMaxOpen; i++)
                 setWidgetEnabled(WIDX_OPPORTUNITY_1 + i, i < state.open.size());
-            for (size_t i = 0; i < kOpportunityMaxRewards; i++)
+            for (size_t i = 0; i < kOpportunityRewardCards; i++)
                 setWidgetEnabled(WIDX_OPPORTUNITY_REWARD_1 + i, i < state.rewards.size());
-            setWidgetPressed(WIDX_OPPORTUNITY_SHOW_AREA, _opportunityShowArea);
-            setWidgetDisabled(WIDX_OPPORTUNITY_SHOW_AREA, selectedOpportunityRide().IsNull());
+
+            const auto layout = opportunityLayout();
+            const int32_t rewardCards = std::min(state.rewards.size(), kOpportunityRewardCards);
+            const int32_t newHeight = std::max(
+                                          { kWindowSizeOpportunities.height, layout.bottom + kOpportunityPanelMargin,
+                                            kOpportunityRewardsTop + rewardCards * kOpportunityRewardStride
+                                                + kOpportunityBonusesHeight + 4 })
+                + opportunityOffset();
+            if (height != newHeight)
+            {
+                invalidate();
+                height = newHeight;
+                resizeFrame();
+                windowPos.y = std::max(std::min<int32_t>(windowPos.y, ContextGetHeight() - height - 32), 0);
+                invalidate();
+            }
+
+            const auto place = [this](WidgetIndex widgetIndex, bool isShown, int32_t left, int32_t top) {
+                auto& widget = widgets[widgetIndex];
+                const auto w = widget.right - widget.left, h = widget.bottom - widget.top;
+                widget.type = isShown ? WidgetType::custom : WidgetType::empty;
+                widget.left = left;
+                widget.right = left + w;
+                widget.top = top + opportunityOffset();
+                widget.bottom = widget.top + h;
+            };
+            const auto* progress = selectedProgress();
+            const bool hasRide = progress != nullptr && !progress->rideId.IsNull();
+            place(
+                WIDX_OPPORTUNITY_SHOW_AREA, progress != nullptr, kOpportunityDetailRight - kOpportunityButtonSize.width,
+                layout.within);
+            setWidgetDisabled(WIDX_OPPORTUNITY_SHOW_AREA, !hasRide);
+
+            const bool canChoose = hasRide && _opportunityProgress[selectedOpportunity() - state.open.data()].size() > 1;
+            const int32_t before = kOpportunityTextLeft
+                + (hasRide ? opportunityTextWidth(STR_OPPORTUNITIES_COUNTING_AROUND, {}, FontStyle::small) : 0);
+            const int32_t nameWidth = hasRide ? opportunityRideNameWidth(*progress, canChoose) : 0;
+            const int32_t top = layout.rideStatus - 1;
+            place(WIDX_OPPORTUNITY_PREVIOUS_RIDE, canChoose, before + 1, top);
+            place(WIDX_OPPORTUNITY_NEXT_RIDE, canChoose, before + 13 + nameWidth, top);
+        }
+
+        // Widgets move down when the title bar is enlarged, and what is drawn moves along.
+        int32_t opportunityOffset() const
+        {
+            return widgets[WIDX_OPPORTUNITY_1].top - kOpportunityListTop;
+        }
+
+        // Text in the softer ink.
+        static u8string opportunitySoft(StringId text, const Formatter& ft = {})
+        {
+            return "{GREY}" + FormatStringIDLegacy(text, ft.Data());
+        }
+
+        static int32_t opportunityTextWidth(StringId text, const Formatter& ft, FontStyle style)
+        {
+            return getStringWidth(FormatStringIDLegacy(text, ft.Data()), style);
+        }
+
+        static int32_t opportunityLines(StringId text, const Formatter& ft, int32_t width, FontStyle style)
+        {
+            u8string wrapped;
+            int32_t lines = 0;
+            wrapString(FormatStringIDLegacy(text, ft.Data()), width, style, &wrapped, &lines);
+            return lines + 1;
+        }
+
+        // "A Miniature Railway or Chairlift", but "Go-Karts or Mini Golf".
+        static StringId opportunityRidesText(const OpportunityDefinition& definition)
+        {
+            const auto first = definition.rideLabel.substr(
+                0, std::min(definition.rideLabel.find(", "), definition.rideLabel.find(" or ")));
+            if (first.ends_with('s') || first == "Boat Hire" || first == "Mini Golf")
+                return STR_OPPORTUNITIES_RIDES;
+            return std::string_view("AEIOU").find(first.front()) != std::string_view::npos ? STR_OPPORTUNITIES_AN_RIDE
+                                                                                           : STR_OPPORTUNITIES_A_RIDE;
+        }
+
+        static Formatter opportunityRidesFormatter(const OpportunityDefinition& definition)
+        {
+            Formatter ft;
+            ft.Add<const char*>(definition.rideLabel.data());
+            return ft;
+        }
+
+        static int32_t opportunityRideTextWidth(const OpportunityDefinition& definition)
+        {
+            const auto pictures = static_cast<int32_t>(opportunityRidePictures(definition.rides).size());
+            return kOpportunityDetailRight - kOpportunityTextLeft - pictures * kOpportunityPictureStride - 4;
+        }
+
+        // Of the ride that is counted around, as wide as its line has room for.
+        int32_t opportunityRideNameWidth(const MarketingOpportunityProgress& progress, bool canChoose) const
+        {
+            const auto* ride = GetRide(progress.rideId);
+            const auto* definition = MarketingOpportunityFind(_opportunityKey);
+            if (ride == nullptr || definition == nullptr)
+                return 0;
+            Formatter ft;
+            ride->formatNameTo(ft);
+            int32_t room = opportunityRideTextWidth(*definition)
+                - opportunityTextWidth(STR_OPPORTUNITIES_COUNTING_AROUND, {}, FontStyle::small) - (canChoose ? 26 : 4);
+            if (!progress.rideOpen)
+                room -= opportunityTextWidth(STR_OPPORTUNITIES_NOT_OPEN, {}, FontStyle::small) + 8;
+            return std::min(room, opportunityTextWidth(STR_STRINGID, ft, FontStyle::small));
+        }
+
+        // Where the parts of the right side go, from the top of the window.
+        struct OpportunityLayout
+        {
+            int32_t title{};
+            int32_t story{};
+            int32_t rewards{};
+            int32_t rewardsHeight{};
+            int32_t ride{};
+            int32_t rideStatus{}; // the second line of the ride
+            int32_t rideHeight{};
+            int32_t within{};
+            std::vector<int32_t> rows; // where each starts, and where the last one ends
+            int32_t bottom{};
+        };
+
+        OpportunityLayout opportunityLayout() const
+        {
+            OpportunityLayout layout;
+            const auto* definition = MarketingOpportunityFind(_opportunityKey);
+            if (definition == nullptr)
+                return layout;
+            const bool isRunning = selectedReward() != nullptr;
+            layout.title = kOpportunityPanelTop + 32;
+            layout.story = layout.title + 14;
+            layout.rewards = layout.story
+                + opportunityLines(
+                      STR_OPPORTUNITIES_NAME, opportunityString(definition->story), kOpportunityDetailWidth, FontStyle::small)
+                    * kOpportunityLineHeight
+                + 7;
+            layout.rewardsHeight = isRunning ? 53 : 35;
+            layout.ride = layout.rewards + layout.rewardsHeight + 4;
+            const int32_t names = isRunning ? 1
+                                            : opportunityLines(
+                                                  opportunityRidesText(*definition), opportunityRidesFormatter(*definition),
+                                                  opportunityRideTextWidth(*definition), FontStyle::medium);
+            const int32_t textHeight = names * kOpportunityNameHeight + kOpportunityLineHeight;
+            layout.rideHeight = std::max(kOpportunityPictureSize, textHeight) + 8;
+            layout.rideStatus = layout.ride + (layout.rideHeight - textHeight) / 2 + names * kOpportunityNameHeight;
+            layout.within = layout.ride + layout.rideHeight + 4;
+            int32_t y = layout.within + kOpportunityButtonSize.height + 2;
+            layout.rows.push_back(y);
+            for (const auto& requirement : definition->requirements)
+            {
+                const auto lines = opportunityLines(
+                    STR_OPPORTUNITIES_NAME, opportunityString(requirement.label), kOpportunityBarWidth, FontStyle::small);
+                y += std::max(33, lines * kOpportunityLineHeight + 15);
+                layout.rows.push_back(y);
+            }
+            layout.bottom = (isRunning ? layout.ride + layout.rideHeight + 60 : y) + 4;
+            return layout;
         }
 
         static void drawOpportunityRect(RenderTarget& rt, int32_t l, int32_t t, int32_t r, int32_t b, PaletteIndex colour)
@@ -766,12 +986,12 @@ namespace OpenRCT2::Ui::Windows
             return SmoothArt::Picture(SmoothArt::TrimmedSprite(key, image), kOpportunityPictureSize, look, background);
         }
 
-        // Up to three examples of what a requirement accepts, from what the park has.
+        // Examples of what a requirement accepts, from what the park has.
         static std::vector<ImageId> opportunityPictures(const OpportunityRequirement& requirement, PaletteIndex background)
         {
             std::vector<ImageId> pictures;
             const auto add = [&pictures](std::optional<ImageId> image) {
-                if (image && pictures.size() < kOpportunityPicturesPerRow)
+                if (image && pictures.size() < kOpportunityExamplesPerRow)
                     pictures.push_back(*image);
             };
             auto& objectManager = GetContext()->GetObjectManager();
@@ -817,7 +1037,7 @@ namespace OpenRCT2::Ui::Windows
                     break;
             }
             // Spread over the choices, as neighbours in the list tend to look alike.
-            const auto count = std::min(choices.size(), kOpportunityPicturesPerRow);
+            const auto count = std::min(choices.size(), kOpportunityExamplesPerRow);
             for (size_t i = 0; i < count; i++)
                 add(opportunityObjectPicture(*choices[i * choices.size() / count], background));
             return pictures;
@@ -832,17 +1052,18 @@ namespace OpenRCT2::Ui::Windows
         }
 
         static size_t opportunityRequirementsMet(
-            const OpportunityDefinition& definition, const MarketingOpportunity& opportunity,
-            const MarketingOpportunityProgress& progress)
+            const MarketingOpportunity& opportunity, const MarketingOpportunityProgress& progress)
         {
             size_t met = progress.rideId.IsNull() || !progress.rideOpen ? 0 : 1;
             for (size_t i = 0; i < opportunity.amounts.size(); i++)
-                met += progress.isMet(definition, opportunity, i);
+                met += progress.isMet(opportunity, i);
             return met;
         }
 
-        // The frame, picture and title every card has. Returns where its other lines go.
-        ScreenCoordsXY drawOpportunityCard(RenderTarget& rt, WidgetIndex widgetIndex, const std::string& key)
+        // The frame, picture and title every card has. Returns where its other line goes.
+        ScreenCoordsXY drawOpportunityCard(
+            RenderTarget& rt, WidgetIndex widgetIndex, const std::string& key, int32_t pictureSize,
+            std::string_view rideType = {})
         {
             const auto palette = UiTheme::contentPalette();
             const auto& widget = widgets[widgetIndex];
@@ -858,135 +1079,447 @@ namespace OpenRCT2::Ui::Windows
             const auto* definition = MarketingOpportunityFind(key);
             if (definition == nullptr)
                 return topLeft;
-            for (const auto id : definition->rides)
+            auto rides = std::vector(definition->rides.begin(), definition->rides.end());
+            if (!rideType.empty())
+                rides.insert(rides.begin(), rideType);
+            for (const auto id : rides)
             {
-                if (const auto picture = SmoothArt::BuildPanelPicture(id, 40, background))
+                if (const auto picture = SmoothArt::BuildPanelPicture(id, pictureSize, background))
                 {
-                    GfxDrawSprite(rt, *picture, topLeft + ScreenCoordsXY{ 4, 4 });
+                    GfxDrawSprite(
+                        rt, *picture,
+                        topLeft
+                            + ScreenCoordsXY{ (widget.height() + 1 - pictureSize) / 2,
+                                              (widget.height() + 1 - pictureSize) / 2 });
                     break;
                 }
             }
-            const auto text = topLeft + ScreenCoordsXY{ 50, 5 };
+            const auto text = topLeft + ScreenCoordsXY{ pictureSize + 10, pictureSize > 30 ? 5 : 4 };
             drawTextEllipsised(
-                rt, text, kOpportunityListWidth - 56, STR_OPPORTUNITIES_RIDE_NAME, opportunityString(definition->title),
-                { ColourWithFlags{ Colour::black } });
-            return text + ScreenCoordsXY{ 0, 14 };
+                rt, text, kOpportunityListWidth - pictureSize - 16, STR_OPPORTUNITIES_NAME,
+                opportunityString(definition->title), { ColourWithFlags{ Colour::black } });
+            return text + ScreenCoordsXY{ 0, pictureSize > 30 ? 14 : 12 };
+        }
+
+        static void drawOpportunityBar(
+            RenderTarget& rt, int32_t left, int32_t top, int32_t barWidth, int32_t barHeight, int32_t value, int32_t total,
+            bool isFramed)
+        {
+            const auto palette = UiTheme::contentPalette();
+            const int32_t right = left + barWidth - 1, bottom = top + barHeight - 1;
+            if (isFramed)
+                drawOpportunityRect(rt, left, top, right, bottom, palette.accentDeep);
+            const int32_t edge = isFramed ? 1 : 0;
+            drawOpportunityRect(
+                rt, left + edge, top + edge, right - edge, bottom - edge, isFramed ? palette.canvas : palette.hairline);
+            const int32_t filled = (barWidth - 2 * edge) * std::clamp(value, 0, total) / total;
+            if (filled > 0)
+                drawOpportunityRect(rt, left + edge, top + edge, left + edge + filled - 1, bottom - edge, palette.accent);
+        }
+
+        // A place where a card can come.
+        static void drawOpportunityPlace(RenderTarget& rt, const ScreenCoordsXY& pos, int32_t placeHeight)
+        {
+            const auto colour = UiTheme::contentPalette().hairline;
+            const int32_t right = pos.x + kOpportunityListWidth - 1, bottom = pos.y + placeHeight - 1;
+            for (int32_t x = pos.x; x <= right; x += 6)
+            {
+                drawOpportunityRect(rt, x, pos.y, std::min(x + 2, right), pos.y, colour);
+                drawOpportunityRect(rt, x, bottom, std::min(x + 2, right), bottom, colour);
+            }
+            for (int32_t y = pos.y; y <= bottom; y += 6)
+            {
+                drawOpportunityRect(rt, pos.x, y, pos.x, std::min(y + 2, bottom), colour);
+                drawOpportunityRect(rt, right, y, right, std::min(y + 2, bottom), colour);
+            }
         }
 
         void drawOpportunityList(RenderTarget& rt)
         {
             const auto palette = UiTheme::contentPalette();
-            const auto soft = TextPaint{ ColourWithFlags{ Colour::grey }, FontStyle::small };
+            const auto ink = TextPaint{ ColourWithFlags{ Colour::black } };
+            const auto small = TextPaint{ ColourWithFlags{ Colour::black }, FontStyle::small };
+            const auto centred = TextPaint{ FontStyle::small, TextAlignment::centre };
             const auto& state = _parkData.marketingOpportunities;
+            const auto origin = windowPos + ScreenCoordsXY{ kOpportunityListLeft, opportunityOffset() };
+            const int32_t middle = kOpportunityListWidth / 2;
 
-            drawText(
-                rt, windowPos + ScreenCoordsXY{ kOpportunityListLeft, kOpportunityListTop - 13 }, STR_OPPORTUNITIES_ON_OFFER);
-            for (size_t i = 0; i < state.open.size() && i < _opportunityProgress.size(); i++)
+            drawText(rt, origin + ScreenCoordsXY{ 0, kOpportunityListTop - 14 }, STR_OPPORTUNITIES_FOUND, ink);
+            for (size_t i = 0; i < kOpportunityMaxOpen; i++)
             {
-                const auto& opportunity = state.open[i];
-                const auto* definition = MarketingOpportunityFind(opportunity.key);
-                auto pos = drawOpportunityCard(rt, WIDX_OPPORTUNITY_1 + i, opportunity.key);
-                if (definition == nullptr)
-                    continue;
-                if (opportunity.fulfilled)
+                if (i >= state.open.size())
                 {
-                    drawTextWrapped(rt, pos, kOpportunityListWidth - 56, STR_OPPORTUNITIES_WAITING, Formatter(), soft);
+                    const auto pos = origin
+                        + ScreenCoordsXY{ 0, kOpportunityListTop + static_cast<int32_t>(i) * kOpportunityCardStride };
+                    drawOpportunityPlace(rt, pos, kOpportunityCardHeight);
+                    if (i == state.open.size())
+                    {
+                        Formatter ft;
+                        ft.Add<uint16_t>(static_cast<uint16_t>(MarketingOpportunityDaysUntilOffer(getGameState())));
+                        drawText(
+                            rt, pos + ScreenCoordsXY{ middle, 19 }, opportunitySoft(STR_OPPORTUNITIES_NEXT_ONE, ft), centred);
+                    }
                     continue;
                 }
+                const auto& opportunity = state.open[i];
+                const auto pos = drawOpportunityCard(rt, WIDX_OPPORTUNITY_1 + i, opportunity.key, 40);
+                const auto* progress = opportunityProgress(opportunity);
+                if (progress == nullptr)
+                    continue;
+
+                const auto total = static_cast<int32_t>(opportunity.amounts.size()) + 1;
+                const auto met = static_cast<int32_t>(opportunityRequirementsMet(opportunity, *progress));
                 Formatter ft;
                 ft.Add<uint16_t>(opportunity.daysLeft);
-                drawText(rt, pos, STR_OPPORTUNITIES_DAYS_LEFT, ft, soft);
-
-                const auto total = static_cast<int32_t>(definition->requirements.size()) + 1;
-                const auto met = static_cast<int32_t>(
-                    opportunityRequirementsMet(*definition, opportunity, _opportunityProgress[i]));
-                const int32_t barTop = pos.y + 15, barWidth = kOpportunityListWidth - 60;
-                drawOpportunityRect(rt, pos.x, barTop, pos.x + barWidth, barTop + 5, palette.accentDeep);
-                drawOpportunityRect(rt, pos.x + 1, barTop + 1, pos.x + barWidth - 1, barTop + 4, palette.canvas);
-                if (met > 0)
-                    drawOpportunityRect(
-                        rt, pos.x + 1, barTop + 1, pos.x + (barWidth - 1) * met / total, barTop + 4, palette.accent);
-            }
-            if (state.open.empty())
-            {
-                drawTextWrapped(
-                    rt, windowPos + ScreenCoordsXY{ kOpportunityListLeft, kOpportunityListTop + 4 }, kOpportunityListWidth,
-                    STR_OPPORTUNITIES_NONE_ON_OFFER, Formatter(), soft);
+                ft.Add<uint16_t>(static_cast<uint16_t>(met));
+                ft.Add<uint16_t>(static_cast<uint16_t>(total));
+                drawText(rt, pos, STR_OPPORTUNITIES_DAYS_AND_DONE, ft, small);
+                drawOpportunityBar(rt, pos.x, pos.y + 14, kOpportunityListWidth - 60, 6, met, total, true);
             }
 
-            Formatter ft;
-            ft.Add<uint16_t>(static_cast<uint16_t>(state.rewards.size()));
-            ft.Add<uint16_t>(static_cast<uint16_t>(kOpportunityMaxRewards));
-            drawText(
-                rt, windowPos + ScreenCoordsXY{ kOpportunityListLeft, kOpportunityRewardsTop - 13 }, STR_OPPORTUNITIES_REWARDS,
-                ft);
-            for (size_t i = 0; i < state.rewards.size() && i < kOpportunityMaxRewards; i++)
+            drawText(rt, origin + ScreenCoordsXY{ 0, kOpportunityRewardsTop - 14 }, STR_OPPORTUNITIES_STUNTS, ink);
+            for (size_t i = 0; i < state.rewards.size() && i < kOpportunityRewardCards; i++)
             {
                 const auto& reward = state.rewards[i];
-                auto pos = drawOpportunityCard(rt, WIDX_OPPORTUNITY_REWARD_1 + i, reward.key);
-                ft = Formatter();
-                ft.Add<uint16_t>(reward.daysLeft);
-                drawText(rt, pos, STR_OPPORTUNITIES_DAYS_LEFT, ft, soft);
-                if (const auto* ride = GetRide(reward.rideId); ride != nullptr)
-                {
-                    ft = Formatter();
+                const auto pos = drawOpportunityCard(rt, WIDX_OPPORTUNITY_REWARD_1 + i, reward.key, 24, reward.rideType);
+                const auto* ride = GetRide(reward.rideId);
+                Formatter ft;
+                ft.Add<uint16_t>(reward.incomeDaysLeft > 0 ? reward.incomeDaysLeft : reward.guestDaysLeft);
+                if (ride != nullptr)
                     ride->formatNameTo(ft);
-                    drawTextEllipsised(
-                        rt, pos + ScreenCoordsXY{ 0, 12 }, kOpportunityListWidth - 56, STR_OPPORTUNITIES_RIDE_NAME, ft, soft);
-                }
+                drawTextEllipsised(
+                    rt, pos, kOpportunityListWidth - 40,
+                    ride != nullptr ? STR_OPPORTUNITIES_DAYS_AND_RIDE : STR_OPPORTUNITIES_DAYS_LEFT, ft, small);
             }
             if (state.rewards.empty())
             {
-                drawTextWrapped(
-                    rt, windowPos + ScreenCoordsXY{ kOpportunityListLeft, kOpportunityRewardsTop + 4 }, kOpportunityListWidth,
-                    STR_OPPORTUNITIES_NO_REWARDS, Formatter(), soft);
+                const auto pos = origin + ScreenCoordsXY{ 0, kOpportunityRewardsTop };
+                drawOpportunityPlace(rt, pos, kOpportunityRewardHeight);
+                drawText(rt, pos + ScreenCoordsXY{ middle, 10 }, opportunitySoft(STR_OPPORTUNITIES_NONE_YET), centred);
+            }
+
+            const auto bringsGuests = MarketingOpportunityBringsGuests(state);
+            const auto bonuses = static_cast<int32_t>(std::count(bringsGuests.begin(), bringsGuests.end(), true));
+            const auto pos = windowPos + ScreenCoordsXY{ kOpportunityListLeft, height - kOpportunityBonusesHeight };
+            const int32_t right = pos.x + kOpportunityListWidth - 1;
+            drawOpportunityRect(rt, pos.x, pos.y, right, pos.y, palette.hairline);
+            drawText(rt, pos + ScreenCoordsXY{ 0, 6 }, STR_OPPORTUNITIES_GUEST_BONUSES, small);
+            Formatter ft;
+            ft.Add<uint16_t>(static_cast<uint16_t>(bonuses));
+            ft.Add<uint16_t>(static_cast<uint16_t>(kOpportunityMaxGuestRewards));
+            drawText(
+                rt, { right, pos.y + 5 }, STR_OPPORTUNITIES_NUMBER_OF, ft,
+                { ColourWithFlags{ Colour::black }, TextAlignment::right });
+            for (int32_t i = 0; i < static_cast<int32_t>(kOpportunityMaxGuestRewards); i++)
+            {
+                const int32_t x = right - 72 + i * 13, y = pos.y + 7;
+                drawOpportunityRect(rt, x, y, x + 8, y + 8, palette.accentDeep);
+                drawOpportunityRect(rt, x + 1, y + 1, x + 7, y + 7, i < bonuses ? palette.accent : palette.canvas);
             }
         }
 
-        // One line of the checklist: a tick box, the text, how many there are, and examples.
-        void drawOpportunityRow(
-            RenderTarget& rt, const ScreenCoordsXY& pos, bool met, StringId text, const Formatter& textFt, StringId count,
-            const Formatter& countFt, const std::vector<ImageId>& pictures)
+        static void drawOpportunityTick(RenderTarget& rt, int32_t left, int32_t top, bool met)
+        {
+            const auto palette = UiTheme::contentPalette();
+            drawOpportunityRect(rt, left, top, left + 10, top + 10, palette.accentDeep);
+            drawOpportunityRect(rt, left + 1, top + 1, left + 9, top + 9, met ? palette.accent : kOpportunityPaper);
+            if (!met)
+                return;
+            for (int32_t i = 0; i < 2; i++)
+            {
+                GfxDrawLine(rt, { { left + 2, top + 4 + i }, { left + 4, top + 6 + i } }, palette.ink);
+                GfxDrawLine(rt, { { left + 4, top + 6 + i }, { left + 8, top + 2 + i } }, palette.ink);
+            }
+        }
+
+        static void drawOpportunityPictures(RenderTarget& rt, const std::vector<ImageId>& pictures, int32_t right, int32_t top)
+        {
+            int32_t x = right - static_cast<int32_t>(pictures.size()) * kOpportunityPictureStride + kOpportunityPictureStride
+                - kOpportunityPictureSize;
+            for (const auto& picture : pictures)
+            {
+                GfxDrawSprite(rt, picture, { x, top });
+                x += kOpportunityPictureStride;
+            }
+        }
+
+        static std::vector<ImageId> opportunityRidePictures(std::span<const std::string_view> rides)
+        {
+            std::vector<ImageId> pictures;
+            for (const auto id : rides)
+            {
+                const auto picture = SmoothArt::BuildPanelPicture(id, kOpportunityPictureSize, kOpportunityPaper);
+                if (picture && pictures.size() < kOpportunityPicturesPerRow)
+                    pictures.push_back(*picture);
+            }
+            return pictures;
+        }
+
+        // The bar above the story: where it comes from, who found it, and how long it lasts.
+        void drawOpportunityBarAbove(
+            RenderTarget& rt, StringId left, const Formatter& leftFt, StringId right, const Formatter& rightFt)
+        {
+            const auto palette = UiTheme::contentPalette();
+            const auto pos = windowPos + ScreenCoordsXY{ kOpportunityDetailLeft, kOpportunityPanelTop + opportunityOffset() };
+            drawText(rt, pos + ScreenCoordsXY{ 0, 9 }, opportunitySoft(left, leftFt), { FontStyle::small });
+            drawText(
+                rt, pos + ScreenCoordsXY{ kOpportunityDetailWidth / 2, 6 }, STR_OPPORTUNITIES_RESEARCH,
+                { ColourWithFlags{ Colour::black }, FontStyle::large, TextAlignment::centre });
+            if (right != kStringIdNone)
+                drawText(
+                    rt, pos + ScreenCoordsXY{ kOpportunityDetailWidth, 9 }, opportunitySoft(right, rightFt),
+                    { FontStyle::small, TextAlignment::right });
+            for (const int32_t y : { 24, 26 })
+                drawOpportunityRect(rt, pos.x, pos.y + y, pos.x + kOpportunityDetailWidth - 1, pos.y + y, palette.accentDeep);
+        }
+
+        static std::pair<StringId, Formatter> opportunitySource(uint8_t source, uint8_t month)
+        {
+            Formatter ft;
+            ft.Add<uint16_t>(month);
+            StringId text = STR_OPPORTUNITIES_SOURCE_3;
+            if (source < kOpportunitySources)
+                text = STR_OPPORTUNITIES_SOURCE_1 + source;
+            if (month >= MONTH_COUNT && (text == STR_OPPORTUNITIES_SOURCE_1 || text == STR_OPPORTUNITIES_SOURCE_4))
+                text = STR_OPPORTUNITIES_SOURCE_3;
+            return { text, ft };
+        }
+
+        // Half of the box with the two rewards. A running one has a bar for its time.
+        void drawOpportunityReward(
+            RenderTarget& rt, const ScreenCoordsXY& pos, int32_t rewardWidth, StringId what, StringId where,
+            const Formatter& whereFt, int32_t daysLeft, int32_t days, StringId instead)
+        {
+            const auto small = TextPaint{ ColourWithFlags{ Colour::black }, FontStyle::small };
+            drawTextEllipsised(rt, pos + ScreenCoordsXY{ 0, 5 }, rewardWidth, what, { ColourWithFlags{ Colour::black } });
+            drawTextEllipsised(rt, pos + ScreenCoordsXY{ 0, 18 }, rewardWidth, where, whereFt, small);
+            if (days == 0)
+                return;
+            drawOpportunityBar(rt, pos.x, pos.y + 31, rewardWidth, 6, daysLeft, days, true);
+            Formatter ft;
+            ft.Add<uint16_t>(static_cast<uint16_t>(daysLeft));
+            drawTextEllipsised(
+                rt, pos + ScreenCoordsXY{ 0, 39 }, rewardWidth,
+                opportunitySoft(instead != kStringIdNone ? instead : StringId{ STR_OPPORTUNITIES_DAYS_LEFT }, ft),
+                { FontStyle::small });
+        }
+
+        void drawOpportunityRewards(RenderTarget& rt, const OpportunityLayout& layout, const MarketingOpportunityReward* reward)
+        {
+            const auto palette = UiTheme::contentPalette();
+            const auto pos = windowPos + ScreenCoordsXY{ kOpportunityDetailLeft, layout.rewards + opportunityOffset() };
+            const int32_t right = pos.x + kOpportunityDetailWidth - 1, bottom = pos.y + layout.rewardsHeight - 1;
+            drawOpportunityRect(rt, pos.x, pos.y, right, bottom, palette.stripe);
+            drawOpportunityRect(rt, pos.x, pos.y, pos.x + 2, bottom, palette.accent);
+
+            const int32_t half = kOpportunityDetailWidth / 2;
+            StringId instead = kStringIdNone;
+            if (reward != nullptr)
+            {
+                const auto& rewards = _parkData.marketingOpportunities.rewards;
+                if (reward->guestDaysLeft == 0)
+                    instead = STR_OPPORTUNITIES_OVER;
+                else if (!MarketingOpportunityBringsGuests(_parkData.marketingOpportunities)[reward - rewards.data()])
+                    instead = STR_OPPORTUNITIES_GUESTS_WAIT;
+            }
+            drawOpportunityReward(
+                rt, pos + ScreenCoordsXY{ 11, 0 }, half - 22, STR_OPPORTUNITIES_GUESTS,
+                reward == nullptr ? STR_OPPORTUNITIES_GUESTS_LENGTH : STR_OPPORTUNITIES_WHOLE_PARK, {},
+                reward == nullptr ? 0 : reward->guestDaysLeft, reward == nullptr ? 0 : kOpportunityDaysGuests, instead);
+            if (_parkData.flags.has(ParkFlag::noMoney))
+                return;
+
+            drawOpportunityRect(rt, pos.x + half, pos.y + 5, pos.x + half, bottom - 5, palette.hairline);
+            Formatter ft;
+            auto where = STR_OPPORTUNITIES_INCOME_LENGTH;
+            if (reward != nullptr)
+            {
+                where = STR_OPPORTUNITIES_RIDE_GONE;
+                if (const auto* ride = GetRide(reward->rideId); ride != nullptr)
+                {
+                    ride->formatNameTo(ft);
+                    where = STR_OPPORTUNITIES_FOR_RIDE;
+                }
+            }
+            drawOpportunityReward(
+                rt, pos + ScreenCoordsXY{ half + 11, 0 }, half - 22,
+                Park::RidePricesUnlocked(_parkData) ? STR_OPPORTUNITIES_INCOME : STR_OPPORTUNITIES_RIDE_VALUE, where, ft,
+                reward == nullptr ? 0 : reward->incomeDaysLeft, reward == nullptr ? 0 : kOpportunityDaysIncome,
+                reward != nullptr && reward->incomeDaysLeft == 0 ? StringId{ STR_OPPORTUNITIES_OVER } : kStringIdNone);
+        }
+
+        void drawOpportunityStunt(
+            RenderTarget& rt, const OpportunityLayout& layout, const OpportunityDefinition& definition,
+            const MarketingOpportunityReward& reward)
+        {
+            const auto palette = UiTheme::contentPalette();
+            const auto ink = TextPaint{ ColourWithFlags{ Colour::black } };
+            const auto small = TextPaint{ ColourWithFlags{ Colour::black }, FontStyle::small };
+            const auto origin = windowPos + ScreenCoordsXY{ 0, opportunityOffset() };
+            const int32_t left = origin.x + kOpportunityDetailLeft, right = origin.x + kOpportunityDetailRight;
+            int32_t y = origin.y + layout.ride;
+
+            const auto* ride = GetRide(reward.rideId);
+            if (ride == nullptr)
+                return; // the box with the rewards says so
+            Formatter ft;
+            ride->formatNameTo(ft);
+            drawOpportunityTick(rt, left, y + (layout.rideHeight - 11) / 2, true);
+            drawTextEllipsised(
+                rt, { origin.x + kOpportunityTextLeft, origin.y + layout.rideStatus - kOpportunityNameHeight },
+                opportunityRideTextWidth(definition), STR_STRINGID, ft, ink);
+            drawText(
+                rt, { origin.x + kOpportunityTextLeft, origin.y + layout.rideStatus }, STR_OPPORTUNITIES_TALKED_ABOUT, small);
+            const auto isOne = [&reward](std::string_view id) { return id == reward.rideType; };
+            const auto found = std::find_if(definition.rides.begin(), definition.rides.end(), isOne);
+            if (found != definition.rides.end())
+                drawOpportunityPictures(
+                    rt, opportunityRidePictures({ found, 1 }), right, y + (layout.rideHeight - kOpportunityPictureSize) / 2);
+            y += layout.rideHeight;
+            drawOpportunityRect(rt, left, y - 1, right - 1, y - 1, palette.hairline);
+
+            if (_parkData.flags.has(ParkFlag::noMoney) || reward.incomeDaysLeft == 0)
+                return;
+            if (!Park::RidePricesUnlocked(_parkData))
+            {
+                drawText(rt, { left, y + 9 }, STR_OPPORTUNITIES_ENTRANCE_FEE, small);
+                return;
+            }
+            const auto drawPrice = [&](StringId text, money64 price) {
+                Formatter priceFt;
+                priceFt.Add<money64>(price);
+                drawText(rt, { left, y + 9 }, text, small);
+                drawText(
+                    rt, { right, y + 8 }, STR_CURRENCY2DP, priceFt,
+                    { ColourWithFlags{ Colour::black }, TextAlignment::right });
+                y += 28;
+            };
+            if (ride->value != kRideValueUndefined)
+            {
+                // As guests decide it: up to twice the worth, or a quarter of that after paying to get in.
+                auto highest = MarketingOpportunityRideWorth(*ride);
+                if (Park::GetEntranceFee(_parkData) > 0)
+                    highest /= 4;
+                drawPrice(STR_OPPORTUNITIES_HIGHEST_PRICE, highest * 2);
+                drawOpportunityRect(rt, left, y - 1, right - 1, y - 1, palette.hairline);
+            }
+            drawPrice(STR_OPPORTUNITIES_YOUR_PRICE, RideGetPrice(*ride));
+        }
+
+        // The ride that is counted around, or what to do when there is none.
+        void drawOpportunityRide(
+            RenderTarget& rt, const OpportunityLayout& layout, const OpportunityDefinition& definition,
+            const MarketingOpportunityProgress& progress)
         {
             const auto palette = UiTheme::contentPalette();
             const auto small = TextPaint{ ColourWithFlags{ Colour::black }, FontStyle::small };
-            const int32_t right = pos.x + kOpportunityDetailWidth;
+            const auto origin = windowPos + ScreenCoordsXY{ 0, opportunityOffset() };
+            const int32_t left = origin.x + kOpportunityDetailLeft, right = origin.x + kOpportunityDetailRight;
+            const int32_t top = origin.y + layout.ride, textLeft = origin.x + kOpportunityTextLeft;
+            const int32_t textWidth = opportunityRideTextWidth(definition);
+            const auto* ride = GetRide(progress.rideId);
 
-            const int32_t boxTop = pos.y + (kOpportunityRowHeight - 11) / 2;
-            drawOpportunityRect(rt, pos.x, boxTop, pos.x + 10, boxTop + 10, met ? palette.accentDeep : palette.border);
-            drawOpportunityRect(rt, pos.x + 1, boxTop + 1, pos.x + 9, boxTop + 9, met ? palette.accent : palette.canvas);
-            if (met)
+            drawOpportunityTick(rt, left, top + (layout.rideHeight - 11) / 2, ride != nullptr && progress.rideOpen);
+            const auto text = opportunityRidesText(definition);
+            const auto textFt = opportunityRidesFormatter(definition);
+            const auto lines = opportunityLines(text, textFt, textWidth, FontStyle::medium);
+            drawTextWrapped(
+                rt, { textLeft, origin.y + layout.rideStatus - lines * kOpportunityNameHeight }, textWidth, text, textFt,
+                { ColourWithFlags{ Colour::black } });
+            drawOpportunityPictures(
+                rt, opportunityRidePictures(definition.rides), right, top + (layout.rideHeight - kOpportunityPictureSize) / 2);
+            drawOpportunityRect(
+                rt, left, top + layout.rideHeight - 1, right - 1, top + layout.rideHeight - 1, palette.hairline);
+
+            ScreenCoordsXY pos{ textLeft, origin.y + layout.rideStatus };
+            if (ride == nullptr)
             {
-                for (int32_t i = 0; i < 2; i++)
+                drawTextEllipsised(
+                    rt, pos, textWidth,
+                    progress.rideTypeRewarded ? STR_OPPORTUNITIES_RIDE_TYPE_REWARDED : STR_OPPORTUNITIES_NO_RIDE, small);
+                return;
+            }
+            const bool canChoose = widgets[WIDX_OPPORTUNITY_NEXT_RIDE].type != WidgetType::empty;
+            const int32_t nameWidth = opportunityRideNameWidth(progress, canChoose);
+            Formatter ft;
+            ride->formatNameTo(ft);
+            drawText(rt, pos, STR_OPPORTUNITIES_COUNTING_AROUND, small);
+            pos.x += opportunityTextWidth(STR_OPPORTUNITIES_COUNTING_AROUND, {}, FontStyle::small) + (canChoose ? 13 : 4);
+            drawTextEllipsised(rt, pos, nameWidth + 1, STR_STRINGID, ft, small);
+            if (canChoose)
+            {
+                for (const auto widgetIndex : { WIDX_OPPORTUNITY_PREVIOUS_RIDE, WIDX_OPPORTUNITY_NEXT_RIDE })
                 {
-                    GfxDrawLine(rt, { { pos.x + 2, boxTop + 4 + i }, { pos.x + 4, boxTop + 6 + i } }, palette.ink);
-                    GfxDrawLine(rt, { { pos.x + 4, boxTop + 6 + i }, { pos.x + 8, boxTop + 2 + i } }, palette.ink);
+                    const auto& widget = widgets[widgetIndex];
+                    const auto colour = widgetIsHighlighted(*this, widgetIndex) ? UiTheme::kTriangleHover : UiTheme::kTriangle;
+                    const int32_t x = windowPos.x + widget.left + 3, y = windowPos.y + widget.top + 2;
+                    for (int32_t i = 0; i < 4; i++)
+                    {
+                        const int32_t column = widgetIndex == WIDX_OPPORTUNITY_NEXT_RIDE ? x + i : x + 3 - i;
+                        drawOpportunityRect(rt, column, y + i, column, y + 6 - i, colour);
+                    }
                 }
             }
+            if (!progress.rideOpen)
+                drawText(
+                    rt, { pos.x + nameWidth + (canChoose ? 17 : 8), pos.y }, opportunitySoft(STR_OPPORTUNITIES_NOT_OPEN),
+                    { FontStyle::small });
+        }
 
-            const int32_t picturesLeft = right
-                - static_cast<int32_t>(kOpportunityPicturesPerRow) * (kOpportunityPictureSize + 4);
-            int32_t x = right - static_cast<int32_t>(pictures.size()) * (kOpportunityPictureSize + 4);
-            for (const auto& picture : pictures)
-            {
-                GfxDrawSprite(rt, picture, { x + 2, pos.y + (kOpportunityRowHeight - kOpportunityPictureSize) / 2 });
-                x += kOpportunityPictureSize + 4;
-            }
+        void drawOpportunityRequirements(
+            RenderTarget& rt, const OpportunityLayout& layout, const OpportunityDefinition& definition,
+            const MarketingOpportunity& opportunity, const MarketingOpportunityProgress& progress)
+        {
+            const auto palette = UiTheme::contentPalette();
+            const auto small = TextPaint{ ColourWithFlags{ Colour::black }, FontStyle::small };
+            const auto origin = windowPos + ScreenCoordsXY{ 0, opportunityOffset() };
+            const int32_t left = origin.x + kOpportunityDetailLeft, right = origin.x + kOpportunityDetailRight;
 
-            // Long texts take two lines.
-            const int32_t textLeft = pos.x + 18, textWidth = picturesLeft - textLeft - 8;
-            u8string buffer = FormatStringIDLegacy(text, textFt.Data()), wrapped;
-            int32_t lines = 0;
-            wrapString(buffer, textWidth, FontStyle::small, &wrapped, &lines);
-            const int32_t textHeight = (std::min(lines, 1) + 2) * kOpportunityLineHeight;
-            drawTextWrapped(
-                rt, { textLeft, pos.y + (kOpportunityRowHeight - textHeight) / 2 + 1 }, textWidth, text, textFt, small);
-            drawText(
-                rt, { textLeft, pos.y + (kOpportunityRowHeight + textHeight) / 2 - kOpportunityLineHeight + 1 }, count, countFt,
-                { ColourWithFlags{ met ? Colour::black : Colour::grey }, FontStyle::small });
-
+            Formatter ft;
+            ft.Add<uint16_t>(static_cast<uint16_t>(kOpportunityDistance));
+            drawText(rt, { left, origin.y + layout.within + 2 }, STR_OPPORTUNITIES_WITHIN, ft, small);
+            const auto& button = widgets[WIDX_OPPORTUNITY_SHOW_AREA];
+            const auto topLeft = windowPos + ScreenCoordsXY{ button.left, button.top };
+            const auto bottomRight = windowPos + ScreenCoordsXY{ button.right, button.bottom };
+            const bool hasRide = !progress.rideId.IsNull();
+            const bool isLit = hasRide && (_opportunityShowArea || widgetIsHighlighted(*this, WIDX_OPPORTUNITY_SHOW_AREA));
             drawOpportunityRect(
-                rt, pos.x, pos.y + kOpportunityRowHeight - 1, right, pos.y + kOpportunityRowHeight - 1, palette.hairline);
+                rt, topLeft.x, topLeft.y, bottomRight.x, bottomRight.y, hasRide ? palette.accentDeep : palette.hairline);
+            drawOpportunityRect(
+                rt, topLeft.x + 1, topLeft.y + 1, bottomRight.x - 1, bottomRight.y - 1,
+                !hasRide                   ? kOpportunityPaper
+                    : _opportunityShowArea ? palette.accent
+                    : isLit                ? palette.hairline
+                                           : palette.stripe);
+            drawText(
+                rt, { (topLeft.x + bottomRight.x) / 2, topLeft.y + 2 },
+                (hasRide ? "" : "{GREY}") + FormatStringID(STR_OPPORTUNITIES_SHOW_AREA), { TextAlignment::centre });
+
+            for (size_t i = 0; i < definition.requirements.size(); i++)
+            {
+                const auto& requirement = definition.requirements[i];
+                const int32_t top = origin.y + layout.rows[i], bottom = origin.y + layout.rows[i + 1];
+                const int32_t middle = (top + bottom) / 2, textLeft = origin.x + kOpportunityTextLeft;
+                const auto label = opportunityString(requirement.label);
+                const auto lines = opportunityLines(STR_OPPORTUNITIES_NAME, label, kOpportunityBarWidth, FontStyle::small);
+                const int32_t textTop = middle - (lines * kOpportunityLineHeight + 6) / 2;
+
+                drawOpportunityTick(rt, left, middle - 6, progress.isMet(opportunity, i));
+                drawTextWrapped(rt, { textLeft, textTop }, kOpportunityBarWidth, STR_OPPORTUNITIES_NAME, label, small);
+                drawOpportunityBar(
+                    rt, textLeft, textTop + lines * kOpportunityLineHeight + 3, kOpportunityBarWidth, 3, progress.counts[i],
+                    opportunity.amounts[i], false);
+                ft = Formatter();
+                ft.Add<uint16_t>(progress.counts[i]);
+                ft.Add<uint16_t>(opportunity.amounts[i]);
+                drawText(
+                    rt, { origin.x + kOpportunityExamplesLeft - 4, middle - 7 }, STR_OPPORTUNITIES_COUNT, ft,
+                    { ColourWithFlags{ Colour::black }, TextAlignment::right });
+                drawOpportunityPictures(
+                    rt, opportunityPictures(requirement, kOpportunityPaper), right, middle - kOpportunityPictureSize / 2);
+                if (i + 1 < definition.requirements.size())
+                    drawOpportunityRect(rt, left, bottom - 1, right - 1, bottom - 1, palette.hairline);
+            }
         }
 
         void onDrawMarketing(RenderTarget& rt)
@@ -995,105 +1528,59 @@ namespace OpenRCT2::Ui::Windows
             const auto palette = UiTheme::contentPalette();
             drawOpportunityList(rt);
 
+            const auto panelTop = kOpportunityPanelTop + opportunityOffset();
+            const auto topLeft = windowPos + ScreenCoordsXY{ kOpportunityPanelLeft, panelTop };
+            const auto bottomRight = windowPos
+                + ScreenCoordsXY{ width - kOpportunityPanelMargin, height - kOpportunityPanelMargin };
+            drawOpportunityRect(rt, topLeft.x, topLeft.y, bottomRight.x, bottomRight.y, palette.border);
+            drawOpportunityRect(rt, topLeft.x + 1, topLeft.y + 1, bottomRight.x - 1, bottomRight.y - 1, kOpportunityPaper);
+
+            const auto& state = _parkData.marketingOpportunities;
             const auto* definition = MarketingOpportunityFind(_opportunityKey);
             const auto* opportunity = selectedOpportunity();
             const auto* reward = selectedReward();
             if (definition == nullptr || (opportunity == nullptr && reward == nullptr))
+            {
+                drawOpportunityBarAbove(rt, STR_OPPORTUNITIES_NOTHING_SPOTTED, {}, kStringIdNone, {});
+                const ScreenCoordsXY middle{ (topLeft.x + bottomRight.x) / 2, (topLeft.y + bottomRight.y) / 2 };
+                drawText(
+                    rt, middle - ScreenCoordsXY{ 0, 12 }, STR_OPPORTUNITIES_TEAM_IS_OUT,
+                    { ColourWithFlags{ Colour::black }, TextAlignment::centre });
+                Formatter ft;
+                ft.Add<uint16_t>(static_cast<uint16_t>(MarketingOpportunityDaysUntilOffer(getGameState())));
+                drawText(
+                    rt, middle + ScreenCoordsXY{ 0, 3 },
+                    opportunitySoft(
+                        state.history.empty() ? STR_OPPORTUNITIES_FIRST_EXPECTED : STR_OPPORTUNITIES_NEXT_EXPECTED, ft),
+                    { FontStyle::small, TextAlignment::centre });
                 return;
+            }
 
-            const auto ink = TextPaint{ ColourWithFlags{ Colour::black } };
-            const auto soft = TextPaint{ ColourWithFlags{ Colour::grey }, FontStyle::small };
-            const auto small = TextPaint{ ColourWithFlags{ Colour::black }, FontStyle::small };
-            const bool noMoney = _parkData.flags.has(ParkFlag::noMoney);
-
-            auto pos = windowPos + ScreenCoordsXY{ kOpportunityDetailLeft, kOpportunityListTop - 13 };
-            drawOpportunityRect(rt, pos.x - 8, pos.y, pos.x - 8, windowPos.y + height - 10, palette.hairline);
-            drawText(rt, pos, STR_OPPORTUNITIES_RIDE_NAME, opportunityString(definition->title), ink);
-            pos.y += 15;
-            pos.y += drawTextWrapped(
-                         rt, pos, kOpportunityDetailWidth, STR_OPPORTUNITIES_RIDE_NAME, opportunityString(definition->story),
-                         small)
-                + 6;
-
+            const auto layout = opportunityLayout();
+            const auto origin = windowPos + ScreenCoordsXY{ kOpportunityDetailLeft, opportunityOffset() };
+            const auto [source, sourceFt] = reward != nullptr ? opportunitySource(reward->source, reward->month)
+                                                              : opportunitySource(opportunity->source, opportunity->month);
+            Formatter ft;
+            ft.Add<uint16_t>(opportunity != nullptr ? opportunity->daysLeft : uint16_t{});
+            drawOpportunityBarAbove(
+                rt, source, sourceFt, reward != nullptr ? STR_OPPORTUNITIES_PROVEN_RIGHT : STR_OPPORTUNITIES_DAYS_LEFT, ft);
+            drawText(
+                rt, origin + ScreenCoordsXY{ 0, layout.title }, STR_OPPORTUNITIES_NAME, opportunityString(definition->title),
+                { ColourWithFlags{ Colour::black } });
+            drawTextWrapped(
+                rt, origin + ScreenCoordsXY{ 0, layout.story }, kOpportunityDetailWidth, STR_OPPORTUNITIES_NAME,
+                opportunityString(definition->story), { ColourWithFlags{ Colour::black }, FontStyle::small });
+            drawOpportunityRewards(rt, layout, reward);
             if (reward != nullptr)
             {
-                drawText(rt, pos, STR_OPPORTUNITIES_MORE_GUESTS, Formatter(), ink);
-                pos.y += 14;
-                if (noMoney)
-                    return;
-                const auto* ride = GetRide(reward->rideId);
-                if (ride == nullptr)
-                {
-                    drawText(rt, pos, STR_OPPORTUNITIES_RIDE_GONE, Formatter(), ink);
-                }
-                else
-                {
-                    Formatter ft;
-                    ride->formatNameTo(ft);
-                    drawTextEllipsised(rt, pos, kOpportunityDetailWidth, STR_OPPORTUNITIES_EXTRA_INCOME, ft, ink);
-                }
-                pos.y += 14;
-                Formatter ft;
-                ft.Add<money64>(reward->earned);
-                drawText(rt, pos, STR_OPPORTUNITIES_EARNED, ft, ink);
-                return;
+                drawOpportunityStunt(rt, layout, *definition, *reward);
             }
-
-            const auto index = static_cast<size_t>(opportunity - _parkData.marketingOpportunities.open.data());
-            if (index >= _opportunityProgress.size()
-                || _opportunityProgress[index].counts.size() != opportunity->amounts.size())
-                return;
-            const auto& progress = _opportunityProgress[index];
-
-            drawOpportunityRect(rt, pos.x, pos.y - 1, pos.x + kOpportunityDetailWidth, pos.y - 1, palette.hairline);
+            else if (const auto* progress = opportunityProgress(*opportunity); progress != nullptr)
             {
-                std::vector<ImageId> pictures;
-                for (const auto id : definition->rides)
-                {
-                    const auto picture = SmoothArt::BuildPanelPicture(id, kOpportunityPictureSize, palette.canvas);
-                    if (picture && pictures.size() < kOpportunityPicturesPerRow)
-                        pictures.push_back(*picture);
-                }
-                Formatter ft, statusFt;
-                ft.Add<const char*>(definition->rideLabel.data());
-                auto status = progress.rideTypeRewarded ? STR_OPPORTUNITIES_RIDE_TYPE_REWARDED : STR_OPPORTUNITIES_NO_RIDE;
-                if (const auto* ride = GetRide(progress.rideId); ride != nullptr)
-                {
-                    ride->formatNameTo(statusFt);
-                    status = progress.rideOpen ? STR_OPPORTUNITIES_BEST_RIDE : STR_OPPORTUNITIES_BEST_RIDE_CLOSED;
-                }
-                drawOpportunityRow(
-                    rt, pos, !progress.rideId.IsNull() && progress.rideOpen, STR_OPPORTUNITIES_RIDE, ft, status, statusFt,
-                    pictures);
-                pos.y += kOpportunityRowHeight;
+                drawOpportunityRide(rt, layout, *definition, *progress);
+                drawOpportunityRequirements(rt, layout, *definition, *opportunity, *progress);
             }
-            for (size_t i = 0; i < definition->requirements.size(); i++)
-            {
-                const auto& requirement = definition->requirements[i];
-                Formatter countFt;
-                countFt.Add<uint16_t>(progress.counts[i]);
-                countFt.Add<uint16_t>(opportunity->amounts[i]);
-                if (requirement.kinds != 0)
-                {
-                    countFt.Add<uint16_t>(progress.kinds[i]);
-                    countFt.Add<uint16_t>(requirement.kinds);
-                }
-                drawOpportunityRow(
-                    rt, pos, progress.isMet(*definition, *opportunity, i), STR_OPPORTUNITIES_RIDE_NAME,
-                    opportunityString(requirement.label),
-                    requirement.kinds != 0 ? STR_OPPORTUNITIES_COUNT_KINDS : STR_OPPORTUNITIES_COUNT, countFt,
-                    opportunityPictures(requirement, palette.canvas));
-                pos.y += kOpportunityRowHeight;
-            }
-            pos.y += 4;
-            Formatter ft;
-            ft.Add<uint16_t>(static_cast<uint16_t>(kOpportunityDistance));
-            drawText(rt, pos, STR_OPPORTUNITIES_WITHIN, ft, soft);
-            drawText(
-                rt, windowPos + ScreenCoordsXY{ kOpportunityDetailLeft, height - 34 },
-                noMoney ? STR_OPPORTUNITIES_REWARD_NO_MONEY : STR_OPPORTUNITIES_REWARD, Formatter(), small);
         }
-
 #pragma endregion
 
 #pragma region Graph Events

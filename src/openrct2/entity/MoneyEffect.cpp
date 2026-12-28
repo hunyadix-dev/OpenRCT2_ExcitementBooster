@@ -12,11 +12,13 @@
 #include "../Diagnostic.h"
 #include "../GameState.h"
 #include "../OpenRCT2.h"
+#include "../config/Config.h"
 #include "../core/DataSerialiser.h"
 #include "../drawing/Drawing.String.h"
 #include "../drawing/Font.h"
 #include "../interface/Viewport.h"
 #include "../interface/WindowTypes.h"
+#include "../localisation/Currency.h"
 #include "../localisation/Formatting.h"
 #include "../network/Network.h"
 #include "../world/Map.h"
@@ -88,6 +90,13 @@ namespace OpenRCT2
         createAt(-value, offsetLoc, false);
     }
 
+    bool MoneyEffect::usesSpriteFont()
+    {
+        // Unless the currency contains characters unsupported by the sprite font
+        const auto& currencyDesc = CurrencyDescriptors[EnumValue(Config::Get().general.currencyFormat)];
+        return FontSupportsStringSprite(currencyDesc.symbol_unicode);
+    }
+
     /**
      * Set the value of the money effect
      */
@@ -106,7 +115,7 @@ namespace OpenRCT2
             auto [stringId, pairValue] = getStringId();
             char buffer[128];
             FormatStringLegacy(buffer, 128, stringId, &pairValue);
-            newOffsetX = -(Drawing::getStringWidth(buffer, FontStyle::medium) / 2);
+            newOffsetX = -(Drawing::getStringWidth(buffer, FontStyle::medium, false, usesSpriteFont()) / 2);
         }
         offsetX = newOffsetX;
         wiggle = 0;

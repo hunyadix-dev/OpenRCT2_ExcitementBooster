@@ -101,47 +101,7 @@ static constexpr std::string_view kObjects3[] = {
     "rct2.ride.coffs",
 };
 static constexpr std::string_view kObjects4[] = {
-    "rct2.scenery_small.tac",
-    "rct2.scenery_small.tap",
-    "rct2.scenery_small.tas",
-    "rct2.scenery_small.tbp",
-    "rct2.scenery_small.tcc",
-    "rct2.scenery_small.tce",
-    "rct2.scenery_small.tcf",
-    "rct2.scenery_small.tcj",
-    "rct2.scenery_small.tcl",
-    "rct2.scenery_small.tco",
-    "rct2.scenery_small.tcrp",
-    "rct2.scenery_small.tct",
-    "rct2.scenery_small.tcy",
-    "rct2.scenery_small.tel",
-    "rct2.scenery_small.tf1",
-    "rct2.scenery_small.tf2",
-    "rct2.scenery_small.tghc",
-    "rct2.scenery_small.tghc2",
-    "rct2.scenery_small.th1",
-    "rct2.scenery_small.th2",
-    "rct2.scenery_small.thl",
-    "rct2.scenery_small.tic",
-    "rct2.scenery_small.titc",
-    "rct2.scenery_small.tlc",
-    "rct2.scenery_small.tlp",
-    "rct2.scenery_small.tmbj",
-    "rct2.scenery_small.tmc",
-    "rct2.scenery_small.tmg",
-    "rct2.scenery_small.tmp",
-    "rct2.scenery_small.tmzp",
-    "rct2.scenery_small.tns",
-    "rct2.scenery_small.tpm",
-    "rct2.scenery_small.trf",
-    "rct2.scenery_small.trf2",
-    "rct2.scenery_small.tropt1",
-    "rct2.scenery_small.tsb",
     "rct2.scenery_small.tsp",
-    "rct2.scenery_small.tvl",
-    "rct2.scenery_small.twn",
-    "rct2.scenery_small.twp",
-    "rct2.scenery_small.tww",
 };
 static constexpr std::string_view kObjects5[] = {
     "rct2.scenery_small.ten",
@@ -216,10 +176,53 @@ static constexpr std::string_view kObjects16[] = {
     "rct2.scenery_small.tr2",
 };
 static constexpr std::string_view kObjects17[] = {
+    "rct2.scenery_small.tac",
+    "rct2.scenery_small.tap",
+    "rct2.scenery_small.tas",
+    "rct2.scenery_small.tbp",
+    "rct2.scenery_small.tcc",
+    "rct2.scenery_small.tce",
+    "rct2.scenery_small.tcf",
+    "rct2.scenery_small.tcj",
+    "rct2.scenery_small.tcl",
+    "rct2.scenery_small.tco",
+    "rct2.scenery_small.tcrp",
+    "rct2.scenery_small.tct",
+    "rct2.scenery_small.tcy",
+    "rct2.scenery_small.tel",
+    "rct2.scenery_small.tf1",
+    "rct2.scenery_small.tf2",
+    "rct2.scenery_small.tghc",
+    "rct2.scenery_small.tghc2",
+    "rct2.scenery_small.th1",
+    "rct2.scenery_small.th2",
+    "rct2.scenery_small.thl",
+    "rct2.scenery_small.tic",
+    "rct2.scenery_small.titc",
+    "rct2.scenery_small.tlc",
+    "rct2.scenery_small.tlp",
+    "rct2.scenery_small.tmbj",
+    "rct2.scenery_small.tmc",
+    "rct2.scenery_small.tmg",
+    "rct2.scenery_small.tmp",
+    "rct2.scenery_small.tmzp",
+    "rct2.scenery_small.tns",
+    "rct2.scenery_small.tpm",
+    "rct2.scenery_small.trf",
+    "rct2.scenery_small.trf2",
+    "rct2.scenery_small.tropt1",
+    "rct2.scenery_small.tsb",
+    "rct2.scenery_small.tsp",
+    "rct2.scenery_small.tvl",
+    "rct2.scenery_small.twn",
+    "rct2.scenery_small.twp",
+    "rct2.scenery_small.tww",
+};
+static constexpr std::string_view kObjects18[] = {
     "rct2.scenery_small.trms",
     "rct2.scenery_small.trws",
 };
-static constexpr std::string_view kObjects18[] = {
+static constexpr std::string_view kObjects19[] = {
     "rct2.scenery_small.romroof1",
     "rct2.scenery_small.romroof2",
     "rct2.scenery_small.tqf",
@@ -228,7 +231,7 @@ static constexpr std::string_view kObjects18[] = {
     "rct2.scenery_small.trws",
     "rct2.scenery_small.tt1",
 };
-static constexpr std::string_view kObjects19[] = {
+static constexpr std::string_view kObjects20[] = {
     "rct2.scenery_small.hang1",
     "rct2.scenery_small.minroof1",
     "rct2.scenery_small.roof13",
@@ -253,7 +256,7 @@ static constexpr std::string_view kObjects19[] = {
     "toontowner.scenery_small.ttrfwd07",
     "toontowner.scenery_small.ttrfwd08",
 };
-static constexpr std::string_view kObjects20[] = {
+static constexpr std::string_view kObjects21[] = {
     "rct2.scenery_large.genstore",
     "rct2.scenery_large.saloon",
     "rct2.scenery_large.smh1",
@@ -261,11 +264,11 @@ static constexpr std::string_view kObjects20[] = {
     "rct2.scenery_large.smn1",
     "rct2.scenery_large.wwbank",
 };
-static constexpr std::string_view kObjects21[] = {
+static constexpr std::string_view kObjects22[] = {
     "rct2.scenery_small.chest1",
     "rct2.scenery_small.chest2",
 };
-static constexpr std::string_view kObjects22[] = {
+static constexpr std::string_view kObjects23[] = {
     "rct2.scenery_small.chest1",
     "rct2.scenery_small.chest2",
     "rct2.scenery_small.cnballs",
@@ -279,11 +282,11 @@ static constexpr std::string_view kObjects22[] = {
     "toontowner.scenery_small.ttpirf07",
     "toontowner.scenery_small.ttpirf08",
 };
-static constexpr std::string_view kObjects23[] = {
+static constexpr std::string_view kObjects24[] = {
     "rct2.scenery_large.prship",
     "rct2.scenery_large.tavern",
 };
-static constexpr std::string_view kObjects24[] = {
+static constexpr std::string_view kObjects25[] = {
     "rct2.scenery_large.stb1",
     "rct2.scenery_large.stb2",
     "rct2.scenery_large.stg1",
@@ -291,13 +294,13 @@ static constexpr std::string_view kObjects24[] = {
     "rct2.scenery_small.tct1",
     "rct2.scenery_small.tct2",
 };
-static constexpr std::string_view kObjects25[] = {
+static constexpr std::string_view kObjects26[] = {
     "rct2.scenery_small.ttg",
 };
-static constexpr std::string_view kObjects26[] = {
+static constexpr std::string_view kObjects27[] = {
     "rct2.scenery_small.tgg",
 };
-static constexpr std::string_view kObjects27[] = {
+static constexpr std::string_view kObjects28[] = {
     "rct2.scenery_small.pagroof1",
     "rct2.scenery_small.tgg",
     "rct2.scenery_small.tly",
@@ -310,10 +313,10 @@ static constexpr std::string_view kObjects27[] = {
     "rct2.scenery_small.tot3",
     "rct2.scenery_small.tot4",
 };
-static constexpr std::string_view kObjects28[] = {
+static constexpr std::string_view kObjects29[] = {
     "rct2.scenery_small.tsm",
 };
-static constexpr std::string_view kObjects29[] = {
+static constexpr std::string_view kObjects30[] = {
     "rct2.scenery_small.igroof",
     "rct2.scenery_small.tcfs",
     "rct2.scenery_small.tig",
@@ -327,11 +330,11 @@ static constexpr std::string_view kObjects29[] = {
     "rct2.scenery_small.tsnb",
     "rct2.scenery_small.tsnc",
 };
-static constexpr std::string_view kObjects30[] = {
+static constexpr std::string_view kObjects31[] = {
     "rct2.ride.hchoc",
     "rct2.ride.coffs",
 };
-static constexpr std::string_view kObjects31[] = {
+static constexpr std::string_view kObjects32[] = {
     "rct2.scenery_small.allsort1",
     "rct2.scenery_small.allsort2",
     "rct2.scenery_small.chocroof",
@@ -350,12 +353,12 @@ static constexpr std::string_view kObjects31[] = {
     "rct2.scenery_small.tas3",
     "rct2.scenery_small.tas4",
 };
-static constexpr std::string_view kObjects32[] = {
+static constexpr std::string_view kObjects33[] = {
     "rct2.ride.toffs",
     "rct2.ride.cndyf",
     "rct2.ride.icecr2",
 };
-static constexpr std::string_view kObjects33[] = {
+static constexpr std::string_view kObjects34[] = {
     "rct2.scenery_small.beanst1",
     "rct2.scenery_small.beanst2",
     "rct2.scenery_small.buttfly",
@@ -366,7 +369,7 @@ static constexpr std::string_view kObjects33[] = {
     "rct2.scenery_small.spider1",
     "rct2.scenery_small.wasp",
 };
-static constexpr std::string_view kObjects34[] = {
+static constexpr std::string_view kObjects35[] = {
     "rct2.scenery_small.jngroof1",
     "rct2.scenery_small.roof14",
     "rct2.scenery_small.tjb1",
@@ -383,20 +386,20 @@ static constexpr std::string_view kObjects34[] = {
     "rct2.scenery_small.tjt5",
     "rct2.scenery_small.tjt6",
 };
-static constexpr std::string_view kObjects35[] = {
+static constexpr std::string_view kObjects36[] = {
     "rct2.scenery_small.th2",
     "rct2.scenery_small.tpm",
     "rct2ww.scenery_small.sbh3plm1",
     "rct2ww.scenery_small.sbh3plm2",
     "rct2ww.scenery_small.sbh3plm3",
 };
-static constexpr std::string_view kObjects36[] = {
+static constexpr std::string_view kObjects37[] = {
     "rct2.scenery_small.tcd",
 };
-static constexpr std::string_view kObjects37[] = {
+static constexpr std::string_view kObjects38[] = {
     "rct2.scenery_small.tsg",
 };
-static constexpr std::string_view kObjects38[] = {
+static constexpr std::string_view kObjects39[] = {
     "rct2.scenery_small.tl0",
     "rct2.scenery_small.tl1",
     "rct2.scenery_small.tl2",
@@ -406,13 +409,13 @@ static constexpr std::string_view kObjects38[] = {
     "rct2.scenery_small.tm2",
     "rct2.scenery_small.tm3",
 };
-static constexpr std::string_view kObjects39[] = {
+static constexpr std::string_view kObjects40[] = {
     "rct2.scenery_large.sgp",
 };
-static constexpr std::string_view kObjects40[] = {
+static constexpr std::string_view kObjects41[] = {
     "rct2.scenery_small.tsmp",
 };
-static constexpr std::string_view kObjects41[] = {
+static constexpr std::string_view kObjects42[] = {
     "rct2.scenery_small.cog1",
     "rct2.scenery_small.cog1r",
     "rct2.scenery_small.cog1u",
@@ -422,12 +425,12 @@ static constexpr std::string_view kObjects41[] = {
     "rct2.scenery_small.cog2u",
     "rct2.scenery_small.cog2ur",
 };
-static constexpr std::string_view kObjects42[] = {
+static constexpr std::string_view kObjects43[] = {
     "rct2.scenery_small.pipe32",
     "rct2.scenery_small.pipe32j",
     "rct2.scenery_small.pipe8",
 };
-static constexpr std::string_view kObjects43[] = {
+static constexpr std::string_view kObjects44[] = {
     "rct2.scenery_small.georoof1",
     "rct2.scenery_small.georoof2",
     "rct2.scenery_small.tgc1",
@@ -441,10 +444,10 @@ static constexpr std::string_view kObjects43[] = {
     "toontowner.scenery_small.ttrfgl02",
     "toontowner.scenery_small.ttrfgl03",
 };
-static constexpr std::string_view kObjects44[] = {
+static constexpr std::string_view kObjects45[] = {
     "rct2.scenery_large.ssr",
 };
-static constexpr std::string_view kObjects45[] = {
+static constexpr std::string_view kObjects46[] = {
     "rct2.scenery_small.spcroof1",
     "rct2.scenery_small.tsc2",
     "rct2.scenery_small.tscp",
@@ -452,19 +455,19 @@ static constexpr std::string_view kObjects45[] = {
     "rct2.scenery_small.tsp2",
     "rct2.scenery_small.tsph",
 };
-static constexpr std::string_view kObjects46[] = {
+static constexpr std::string_view kObjects47[] = {
     "rct2.scenery_small.tdf",
     "rct2.scenery_small.tef",
     "rct2.scenery_small.ttf",
     "rct2.scenery_small.twf",
     "rct2.scenery_small.wdiag",
 };
-static constexpr std::string_view kObjects47[] = {
+static constexpr std::string_view kObjects48[] = {
     "rct2.scenery_small.thrs",
     "rct2.scenery_small.tsh",
     "rct2.scenery_small.tus",
 };
-static constexpr std::string_view kObjects48[] = {
+static constexpr std::string_view kObjects49[] = {
     "rct2.scenery_small.tal",
     "rct2.scenery_small.tcb",
     "rct2.scenery_small.tdm",
@@ -472,10 +475,10 @@ static constexpr std::string_view kObjects48[] = {
     "rct2.scenery_small.tsd",
     "rct2.scenery_small.tsq",
 };
-static constexpr std::string_view kObjects49[] = {
+static constexpr std::string_view kObjects50[] = {
     "rct2.scenery_small.tww",
 };
-static constexpr std::string_view kObjects50[] = {
+static constexpr std::string_view kObjects51[] = {
     "rct2.scenery_small.th1",
     "rct2.scenery_small.th2",
     "rct2.scenery_small.tpm",
@@ -483,12 +486,12 @@ static constexpr std::string_view kObjects50[] = {
     "rct2ww.scenery_small.sbh3plm2",
     "rct2ww.scenery_small.sbh3plm3",
 };
-static constexpr std::string_view kObjects51[] = {
+static constexpr std::string_view kObjects52[] = {
     "rct2.ride.icecr1",
     "rct2.ride.icecr2",
     "rct2.ride.sungst",
 };
-static constexpr std::string_view kObjects52[] = {
+static constexpr std::string_view kObjects53[] = {
     "rct2.scenery_small.badshut",
     "rct2.scenery_small.badshut2",
     "rct2.scenery_small.ball1",
@@ -497,12 +500,12 @@ static constexpr std::string_view kObjects52[] = {
     "rct2.scenery_small.ball4",
     "rct2.scenery_small.helmet1",
 };
-static constexpr std::string_view kObjects53[] = {
+static constexpr std::string_view kObjects54[] = {
     "rct2.ride.drnks",
     "rct2.ride.lemst",
     "rct2.ride.icecr2",
 };
-static constexpr std::string_view kObjects54[] = {
+static constexpr std::string_view kObjects55[] = {
     "rct2.scenery_large.sah",
     "rct2.scenery_large.sah2",
     "rct2.scenery_large.shs1",
@@ -511,50 +514,50 @@ static constexpr std::string_view kObjects54[] = {
     "rct2.scenery_large.sps",
     "rct2.scenery_large.sth",
 };
-static constexpr std::string_view kObjects55[] = {
+static constexpr std::string_view kObjects56[] = {
     "rct2.scenery_small.tbc",
     "rct2.scenery_small.tsc",
     "rct2ww.scenery_small.sbh3cac1",
     "rct2ww.scenery_small.sbh3cac2",
     "rct2ww.scenery_small.sbh3cac3",
 };
-static constexpr std::string_view kObjects56[] = {
+static constexpr std::string_view kObjects57[] = {
     "rct2.ride.drnks",
     "rct2.ride.lemst",
     "rct2.ride.icecr1",
 };
-static constexpr std::string_view kObjects57[] = {
+static constexpr std::string_view kObjects58[] = {
     "rct2tt.scenery_small.jazzmbr1",
     "rct2tt.scenery_small.jazzmbr2",
     "rct2tt.scenery_small.jazzmbr3",
     "rct2tt.scenery_small.jazzmbr4",
 };
-static constexpr std::string_view kObjects58[] = {
+static constexpr std::string_view kObjects59[] = {
     "rct2tt.scenery_large.peramob1",
     "rct2tt.scenery_large.peramob2",
     "rct2tt.scenery_large.perdtk01",
     "rct2tt.scenery_large.perdtk02",
 };
-static constexpr std::string_view kObjects59[] = {
+static constexpr std::string_view kObjects60[] = {
     "rct2tt.scenery_small.guyqwifx",
 };
-static constexpr std::string_view kObjects60[] = {
+static constexpr std::string_view kObjects61[] = {
     "rct2tt.scenery_small.stgband1",
     "rct2tt.scenery_small.stgband2",
     "rct2tt.scenery_small.stgband3",
     "rct2tt.scenery_small.stgband4",
 };
-static constexpr std::string_view kObjects61[] = {
+static constexpr std::string_view kObjects62[] = {
     "rct2tt.scenery_small.speakr01",
     "rct2tt.scenery_small.speakr02",
 };
-static constexpr std::string_view kObjects62[] = {
+static constexpr std::string_view kObjects63[] = {
     "rct2tt.scenery_large.1950scar",
     "rct2tt.scenery_large.gbeetlex",
     "rct2tt.scenery_large.ghotrod1",
     "rct2tt.scenery_large.ghotrod2",
 };
-static constexpr std::string_view kObjects63[] = {
+static constexpr std::string_view kObjects64[] = {
     "rct2tt.scenery_small.allseeye",
     "rct2tt.scenery_small.argonau1",
     "rct2tt.scenery_small.argonau2",
@@ -604,7 +607,7 @@ static constexpr std::string_view kObjects63[] = {
     "rct2tt.scenery_small.whccolds",
     "rct2tt.scenery_small.zeusstat",
 };
-static constexpr std::string_view kObjects64[] = {
+static constexpr std::string_view kObjects65[] = {
     "rct2tt.scenery_large.ashnymph",
     "rct2tt.scenery_large.corns2x2",
     "rct2tt.scenery_large.corvs2x2",
@@ -624,7 +627,7 @@ static constexpr std::string_view kObjects64[] = {
     "rct2tt.scenery_large.strgs2x2",
     "rct2tt.scenery_large.strvs2x2",
 };
-static constexpr std::string_view kObjects65[] = {
+static constexpr std::string_view kObjects66[] = {
     "rct2ww.scenery_large.afrclion",
     "rct2ww.scenery_large.afrrhino",
     "rct2ww.scenery_large.afrzebra",
@@ -633,188 +636,194 @@ static constexpr std::string_view kObjects65[] = {
     "rct2ww.scenery_large.hippo01",
     "rct2ww.scenery_large.hippo02",
 };
-static constexpr std::string_view kObjects66[] = {
+static constexpr std::string_view kObjects67[] = {
     "rct2ww.scenery_small.flamngo1",
     "rct2ww.scenery_small.flamngo2",
     "rct2ww.scenery_small.flamngo3",
 };
-static constexpr std::string_view kObjects67[] = {
+static constexpr std::string_view kObjects68[] = {
     "rct2ww.scenery_small.jachtree",
     "rct2ww.scenery_small.japchblo",
 };
-static constexpr std::string_view kObjects68[] = {
+static constexpr std::string_view kObjects69[] = {
     "rct2ww.scenery_small.balllan2",
     "rct2ww.scenery_small.balllant",
     "rct2ww.scenery_small.talllan1",
     "rct2ww.scenery_small.talllan2",
 };
-static constexpr std::string_view kObjects69[] = {
+static constexpr std::string_view kObjects70[] = {
     "rct2ww.scenery_small.g1dancer",
     "rct2ww.scenery_small.g2dancer",
 };
-static constexpr std::string_view kObjects70[] = {
+static constexpr std::string_view kObjects71[] = {
     "rct2ww.scenery_small.sballoon",
 };
-static constexpr std::string_view kObjects71[] = {
+static constexpr std::string_view kObjects72[] = {
     "rct2.ride.balln",
     "rct2.ride.hatst",
 };
-static constexpr std::string_view kObjects72[] = {
+static constexpr std::string_view kObjects73[] = {
+    "rct2.scenery_small.tns",
+};
+static constexpr std::string_view kObjects74[] = {
+    "rct2.scenery_small.tel",
+};
+static constexpr std::string_view kObjects75[] = {
     "rct2.ride.hhbuild",
     "rct2.ride.gtc",
 };
-static constexpr std::string_view kObjects73[] = {
+static constexpr std::string_view kObjects76[] = {
     "rct2.ride.mgr1",
     "rct2.ride.fwh1",
 };
-static constexpr std::string_view kObjects74[] = {
+static constexpr std::string_view kObjects77[] = {
     "rct2.ride.nrl",
     "rct2.ride.clift1",
 };
-static constexpr std::string_view kObjects75[] = {
+static constexpr std::string_view kObjects78[] = {
     "rct2.ride.amt1",
     "rct2.ride.lfb1",
 };
-static constexpr std::string_view kObjects76[] = {
+static constexpr std::string_view kObjects79[] = {
     "rct2.ride.fsauc",
     "rct2.ride.simpod",
 };
-static constexpr std::string_view kObjects77[] = {
+static constexpr std::string_view kObjects80[] = {
     "rct2.ride.wmouse",
     "rct2.ride.smc1",
     "rct2.ride.wmspin",
 };
-static constexpr std::string_view kObjects78[] = {
+static constexpr std::string_view kObjects81[] = {
     "rct2.ride.rboat",
     "rct2.ride.submar",
 };
-static constexpr std::string_view kObjects79[] = {
+static constexpr std::string_view kObjects82[] = {
     "rct2.ride.hmaze",
     "rct2.ride.golf1",
 };
-static constexpr std::string_view kObjects80[] = {
+static constexpr std::string_view kObjects83[] = {
     "rct2.ride.fwh1",
     "rct2.ride.obs1",
 };
-static constexpr std::string_view kObjects81[] = {
+static constexpr std::string_view kObjects84[] = {
     "rct2.ride.steep1",
     "rct2.ride.kart1",
 };
-static constexpr std::string_view kObjects82[] = {
+static constexpr std::string_view kObjects85[] = {
     "rct2.ride.amt1",
     "rct2.ride.pmt1",
 };
-static constexpr std::string_view kObjects83[] = {
+static constexpr std::string_view kObjects86[] = {
     "rct2.ride.swsh1",
     "rct2.ride.spboat",
 };
-static constexpr std::string_view kObjects84[] = {
+static constexpr std::string_view kObjects87[] = {
     "rct2.ride.steep1",
 };
-static constexpr std::string_view kObjects85[] = {
+static constexpr std::string_view kObjects88[] = {
     "rct2.ride.rboat",
     "rct2.ride.clift1",
     "rct2.ride.nrl",
 };
-static constexpr std::string_view kObjects86[] = {
+static constexpr std::string_view kObjects89[] = {
     "rct2.ride.bob1",
     "openrct2.ride.alpine_coaster",
 };
-static constexpr std::string_view kObjects87[] = {
+static constexpr std::string_view kObjects90[] = {
     "rct2.ride.hskelt",
     "rct2.ride.mgr1",
 };
-static constexpr std::string_view kObjects88[] = {
+static constexpr std::string_view kObjects91[] = {
     "rct2.ride.helicar",
     "rct2.ride.spcar",
 };
-static constexpr std::string_view kObjects89[] = {
+static constexpr std::string_view kObjects92[] = {
     "rct2.ride.rapboat",
     "rct2.ride.rftboat",
 };
-static constexpr std::string_view kObjects90[] = {
+static constexpr std::string_view kObjects93[] = {
     "rct2.ride.chbuild",
     "rct2.ride.hhbuild",
 };
-static constexpr std::string_view kObjects91[] = {
+static constexpr std::string_view kObjects94[] = {
     "rct2.ride.nrl",
     "rct2.ride.monbk",
 };
-static constexpr std::string_view kObjects92[] = {
+static constexpr std::string_view kObjects95[] = {
     "rct2.ride.lift1",
     "rct2.ride.obs1",
 };
-static constexpr std::string_view kObjects93[] = {
+static constexpr std::string_view kObjects96[] = {
     "rct2.ride.ssc1",
     "rct2.ride.revf1",
     "rct2.ride.simpod",
 };
-static constexpr std::string_view kObjects94[] = {
+static constexpr std::string_view kObjects97[] = {
     "rct2.ride.spboat",
     "rct2.ride.ding1",
     "rct2.ride.cstboat",
 };
-static constexpr std::string_view kObjects95[] = {
+static constexpr std::string_view kObjects98[] = {
     "rct2.ride.mgr1",
     "rct2.ride.steep1",
 };
-static constexpr std::string_view kObjects96[] = {
+static constexpr std::string_view kObjects99[] = {
     "rct2.ride.rboat",
     "rct2.ride.rftboat",
 };
-static constexpr std::string_view kObjects97[] = {
+static constexpr std::string_view kObjects100[] = {
     "rct2.ride.rboat",
     "rct2.ride.ding1",
 };
-static constexpr std::string_view kObjects98[] = {
+static constexpr std::string_view kObjects101[] = {
     "rct2.ride.golf1",
     "rct2.ride.kart1",
 };
-static constexpr std::string_view kObjects99[] = {
+static constexpr std::string_view kObjects102[] = {
     "rct2.ride.spcar",
     "rct2.ride.nrl",
     "rct2.ride.mono1",
 };
-static constexpr std::string_view kObjects100[] = {
+static constexpr std::string_view kObjects103[] = {
     "rct2.ride.arrt1",
     "rct2.ride.twist1",
     "rct2.ride.utcar",
 };
-static constexpr std::string_view kObjects101[] = {
+static constexpr std::string_view kObjects104[] = {
     "rct2.ride.vreel",
     "rct2.ride.sfric1",
     "rct2.ride.ptct1",
 };
-static constexpr std::string_view kObjects102[] = {
+static constexpr std::string_view kObjects105[] = {
     "rct2.ride.twist1",
     "rct2.ride.kart1",
 };
-static constexpr std::string_view kObjects103[] = {
+static constexpr std::string_view kObjects106[] = {
     "rct2.ride.bmair",
     "rct2.ride.nemt",
     "rct2.ride.slct",
 };
-static constexpr std::string_view kObjects104[] = {
+static constexpr std::string_view kObjects107[] = {
     "rct2.ride.nrl",
     "rct2.ride.spcar",
     "rct2.ride.4x4",
 };
-static constexpr std::string_view kObjects105[] = {
+static constexpr std::string_view kObjects108[] = {
     "rct2.ride.smono",
     "rct2.ride.clift1",
     "rct2.ride.rboat",
 };
-static constexpr std::string_view kObjects106[] = {
+static constexpr std::string_view kObjects109[] = {
     "rct2.ride.enterp",
     "rct2.ride.twist1",
 };
-static constexpr std::string_view kObjects107[] = {
+static constexpr std::string_view kObjects110[] = {
     "rct2.ride.arrt2",
     "rct2.ride.intst",
     "rct2.ride.bmsd",
     "rct2.ride.bmvd",
 };
-static constexpr std::string_view kObjects108[] = {
+static constexpr std::string_view kObjects111[] = {
     "rct2.ride.bmair",
     "rct2.ride.vekst",
     "rct2.ride.arrsw1",
@@ -822,349 +831,352 @@ static constexpr std::string_view kObjects108[] = {
 };
 
 static constexpr OpportunityRequirement kRequirements_samhain[] = {
-    { OpportunityRequirementKind::item, 5, 5, 0, "Silver Birch Tree", kObjects0 },
-    { OpportunityRequirementKind::groundPlanting, 4, 8, 0, "Garden beds, bushes or shrubs at ground level", kObjects1 },
-    { OpportunityRequirementKind::theme, 4, 6, 0, "Spooky, Wonderland or Giant Candy items", kObjects2 },
-    { OpportunityRequirementKind::large, 1, 1, 0, "Scenery of any theme, 1x2 tiles or larger", {} },
+    { OpportunityRequirementKind::item, 5, 5, "Silver Birch Tree", kObjects0 },
+    { OpportunityRequirementKind::groundPlanting, 4, 8, "Garden beds, bushes or shrubs at ground level", kObjects1 },
+    { OpportunityRequirementKind::theme, 4, 6, "Spooky, Wonderland or Giant Candy items", kObjects2 },
+    { OpportunityRequirementKind::large, 1, 1, "Scenery of any theme, 1x2 tiles or larger", {} },
 };
 
 static constexpr OpportunityRequirement kRequirements_tea[] = {
-    { OpportunityRequirementKind::groundPlanting, 6, 10, 0, "Garden beds, bushes or shrubs at ground level", kObjects1 },
-    { OpportunityRequirementKind::bench, 4, 6, 0, "Benches on the paths", {} },
-    { OpportunityRequirementKind::stall, 1, 1, 0, "Drinks Stall, Iced Tea or Coffee Shop, open", kObjects3 },
+    { OpportunityRequirementKind::groundPlanting, 6, 10, "Garden beds, bushes or shrubs at ground level", kObjects1 },
+    { OpportunityRequirementKind::bench, 4, 6, "Benches on the paths", {} },
+    { OpportunityRequirementKind::stall, 1, 1, "Drinks Stall, Iced Tea or Coffee Shop, open", kObjects3 },
 };
 
-static constexpr OpportunityRequirement kRequirements_bark[] = {
-    { OpportunityRequirementKind::tree, 15, 20, 8, "Trees, of at least 8 different kinds", kObjects4 },
+static constexpr OpportunityRequirement kRequirements_woods[] = {
+    { OpportunityRequirementKind::item, 7, 10, "Silver Birch Tree", kObjects0 },
+    { OpportunityRequirementKind::item, 7, 10, "Scots Pine Tree", kObjects4 },
+    { OpportunityRequirementKind::groundPlanting, 6, 9, "Garden beds, bushes or shrubs at ground level", kObjects1 },
 };
 
 static constexpr OpportunityRequirement kRequirements_pharaoh[] = {
-    { OpportunityRequirementKind::theme, 5, 8, 0, "Egyptian items", kObjects5 },
-    { OpportunityRequirementKind::large, 1, 1, 0, "Egyptian scenery, 1x2 tiles or larger", kObjects6 },
+    { OpportunityRequirementKind::theme, 5, 8, "Egyptian items", kObjects5 },
+    { OpportunityRequirementKind::large, 1, 1, "Egyptian scenery, 1x2 tiles or larger", kObjects6 },
 };
 
 static constexpr OpportunityRequirement kRequirements_walkamong[] = {
-    { OpportunityRequirementKind::theme, 5, 8, 0, "Martian or Space items", kObjects7 },
-    { OpportunityRequirementKind::large, 1, 1, 0, "Martian or Space scenery, 1x2 tiles or larger", kObjects8 },
+    { OpportunityRequirementKind::theme, 5, 8, "Martian or Space items", kObjects7 },
+    { OpportunityRequirementKind::large, 1, 1, "Martian or Space scenery, 1x2 tiles or larger", kObjects8 },
 };
 
 static constexpr OpportunityRequirement kRequirements_cheese[] = {
-    { OpportunityRequirementKind::item, 10, 14, 0, "Hedge or Conifer Hedge", kObjects9 },
-    { OpportunityRequirementKind::groundPlanting, 4, 6, 0, "Garden beds, bushes or shrubs at ground level", kObjects1 },
-    { OpportunityRequirementKind::stall, 1, 1, 0, "Pizza Stall, open", kObjects10 },
+    { OpportunityRequirementKind::item, 10, 14, "Hedge or Conifer Hedge", kObjects9 },
+    { OpportunityRequirementKind::groundPlanting, 4, 6, "Garden beds, bushes or shrubs at ground level", kObjects1 },
+    { OpportunityRequirementKind::stall, 1, 1, "Pizza Stall, open", kObjects10 },
 };
 
 static constexpr OpportunityRequirement kRequirements_lake[] = {
-    { OpportunityRequirementKind::item, 5, 8, 0, "Bulrushes", kObjects11 },
-    { OpportunityRequirementKind::theme, 2, 4, 0, "Jurassic items", kObjects12 },
-    { OpportunityRequirementKind::large, 1, 1, 0, "Jurassic scenery, 1x2 tiles or larger", kObjects13 },
+    { OpportunityRequirementKind::item, 5, 8, "Bulrushes", kObjects11 },
+    { OpportunityRequirementKind::theme, 2, 4, "Jurassic items", kObjects12 },
+    { OpportunityRequirementKind::large, 1, 1, "Jurassic scenery, 1x2 tiles or larger", kObjects13 },
 };
 
 static constexpr OpportunityRequirement kRequirements_checkmate[] = {
-    { OpportunityRequirementKind::item, 1, 1, 0, "White King or White Queen (Wonderland)", kObjects14 },
-    { OpportunityRequirementKind::item, 1, 1, 0, "Black King or Black Queen (Wonderland)", kObjects15 },
-    { OpportunityRequirementKind::item, 6, 10, 0, "Other chess pieces, white or black", kObjects16 },
-    { OpportunityRequirementKind::item, 6, 10, 0, "Hedge or Conifer Hedge", kObjects9 },
+    { OpportunityRequirementKind::item, 1, 1, "White King or White Queen (Wonderland)", kObjects14 },
+    { OpportunityRequirementKind::item, 1, 1, "Black King or Black Queen (Wonderland)", kObjects15 },
+    { OpportunityRequirementKind::item, 6, 10, "Other chess pieces, white or black", kObjects16 },
+    { OpportunityRequirementKind::item, 6, 10, "Hedge or Conifer Hedge", kObjects9 },
 };
 
 static constexpr OpportunityRequirement kRequirements_lamplight[] = {
-    { OpportunityRequirementKind::lamp, 10, 14, 0, "Lamps on the paths", {} },
-    { OpportunityRequirementKind::bench, 4, 6, 0, "Benches on the paths", {} },
-    { OpportunityRequirementKind::tree, 6, 8, 0, "Trees", kObjects4 },
+    { OpportunityRequirementKind::lamp, 10, 14, "Lamps on the paths", {} },
+    { OpportunityRequirementKind::bench, 4, 6, "Benches on the paths", {} },
+    { OpportunityRequirementKind::tree, 6, 8, "Trees of any kind", kObjects17 },
 };
 
 static constexpr OpportunityRequirement kRequirements_chariot[] = {
-    { OpportunityRequirementKind::item, 2, 3, 0, "Roman Statue (Classical/Roman)", kObjects17 },
-    { OpportunityRequirementKind::theme, 5, 8, 0, "Classical/Roman items", kObjects18 },
-    { OpportunityRequirementKind::bench, 3, 5, 0, "Benches on the paths", {} },
+    { OpportunityRequirementKind::item, 2, 3, "Roman Statue (Classical/Roman)", kObjects18 },
+    { OpportunityRequirementKind::theme, 5, 8, "Classical/Roman items", kObjects19 },
+    { OpportunityRequirementKind::bench, 3, 5, "Benches on the paths", {} },
 };
 
 static constexpr OpportunityRequirement kRequirements_bones[] = {
-    { OpportunityRequirementKind::theme, 4, 6, 0, "Jurassic items", kObjects12 },
-    { OpportunityRequirementKind::large, 1, 2, 0, "Jurassic scenery, 1x2 tiles or larger", kObjects13 },
+    { OpportunityRequirementKind::theme, 4, 6, "Jurassic items", kObjects12 },
+    { OpportunityRequirementKind::large, 1, 2, "Jurassic scenery, 1x2 tiles or larger", kObjects13 },
 };
 
 static constexpr OpportunityRequirement kRequirements_goldrush[] = {
-    { OpportunityRequirementKind::theme, 6, 10, 0, "Mine or Wild West items", kObjects19 },
-    { OpportunityRequirementKind::large, 1, 2, 0, "Mine or Wild West scenery, 1x2 tiles or larger", kObjects20 },
+    { OpportunityRequirementKind::theme, 6, 10, "Mine or Wild West items", kObjects20 },
+    { OpportunityRequirementKind::large, 1, 2, "Mine or Wild West scenery, 1x2 tiles or larger", kObjects21 },
 };
 
 static constexpr OpportunityRequirement kRequirements_sailor[] = {
-    { OpportunityRequirementKind::item, 1, 2, 0, "Treasure Chest (Pirates)", kObjects21 },
-    { OpportunityRequirementKind::theme, 4, 7, 0, "Pirates items", kObjects22 },
-    { OpportunityRequirementKind::large, 1, 1, 0, "Pirates scenery, 1x2 tiles or larger", kObjects23 },
+    { OpportunityRequirementKind::item, 1, 2, "Treasure Chest (Pirates)", kObjects22 },
+    { OpportunityRequirementKind::theme, 4, 7, "Pirates items", kObjects23 },
+    { OpportunityRequirementKind::large, 1, 1, "Pirates scenery, 1x2 tiles or larger", kObjects24 },
 };
 
 static constexpr OpportunityRequirement kRequirements_joust[] = {
-    { OpportunityRequirementKind::item, 4, 6, 0, "Castle Tower (Medieval)", kObjects24 },
-    { OpportunityRequirementKind::item, 1, 2, 0, "Target (Medieval)", kObjects25 },
-    { OpportunityRequirementKind::groundPlanting, 3, 5, 0, "Garden beds, bushes or shrubs at ground level", kObjects1 },
+    { OpportunityRequirementKind::item, 4, 6, "Castle Tower (Medieval)", kObjects25 },
+    { OpportunityRequirementKind::item, 1, 2, "Target (Medieval)", kObjects26 },
+    { OpportunityRequirementKind::groundPlanting, 3, 5, "Garden beds, bushes or shrubs at ground level", kObjects1 },
 };
 
 static constexpr OpportunityRequirement kRequirements_quiet[] = {
-    { OpportunityRequirementKind::item, 1, 1, 0, "Gong (Pagoda)", kObjects26 },
-    { OpportunityRequirementKind::theme, 4, 7, 0, "Pagoda items", kObjects27 },
-    { OpportunityRequirementKind::bench, 3, 5, 0, "Benches on the paths", {} },
+    { OpportunityRequirementKind::item, 1, 1, "Gong (Pagoda)", kObjects27 },
+    { OpportunityRequirementKind::theme, 4, 7, "Pagoda items", kObjects28 },
+    { OpportunityRequirementKind::bench, 3, 5, "Benches on the paths", {} },
 };
 
 static constexpr OpportunityRequirement kRequirements_summer[] = {
-    { OpportunityRequirementKind::item, 2, 3, 0, "Snowman (Snow and Ice)", kObjects28 },
-    { OpportunityRequirementKind::theme, 4, 7, 0, "Snow and Ice items", kObjects29 },
-    { OpportunityRequirementKind::stall, 1, 1, 0, "Hot Chocolate or Coffee Shop, open", kObjects30 },
+    { OpportunityRequirementKind::item, 2, 3, "Snowman (Snow and Ice)", kObjects29 },
+    { OpportunityRequirementKind::theme, 4, 7, "Snow and Ice items", kObjects30 },
+    { OpportunityRequirementKind::stall, 1, 1, "Hot Chocolate or Coffee Shop, open", kObjects31 },
 };
 
 static constexpr OpportunityRequirement kRequirements_sugar[] = {
-    { OpportunityRequirementKind::theme, 6, 10, 0, "Giant Candy items", kObjects31 },
-    { OpportunityRequirementKind::stall, 1, 1, 0, "Toffee Apples, Candyfloss or Ice Cream Cones, open", kObjects32 },
+    { OpportunityRequirementKind::theme, 6, 10, "Giant Candy items", kObjects32 },
+    { OpportunityRequirementKind::stall, 1, 1, "Toffee Apples, Candyfloss or Ice Cream Cones, open", kObjects33 },
 };
 
 static constexpr OpportunityRequirement kRequirements_small[] = {
-    { OpportunityRequirementKind::theme, 6, 9, 0, "Giant Garden items", kObjects33 },
-    { OpportunityRequirementKind::groundPlanting, 6, 10, 0, "Garden beds, bushes or shrubs at ground level", kObjects1 },
+    { OpportunityRequirementKind::theme, 6, 9, "Giant Garden items", kObjects34 },
+    { OpportunityRequirementKind::groundPlanting, 6, 10, "Garden beds, bushes or shrubs at ground level", kObjects1 },
 };
 
 static constexpr OpportunityRequirement kRequirements_lost[] = {
-    { OpportunityRequirementKind::theme, 8, 12, 0, "Jungle items", kObjects34 },
-    { OpportunityRequirementKind::item, 3, 5, 0, "Palm Tree", kObjects35 },
+    { OpportunityRequirementKind::theme, 8, 12, "Jungle items", kObjects35 },
+    { OpportunityRequirementKind::item, 3, 5, "Palm Tree", kObjects36 },
 };
 
 static constexpr OpportunityRequirement kRequirements_cauldron[] = {
-    { OpportunityRequirementKind::item, 2, 3, 0, "Cauldron (Creepy)", kObjects36 },
-    { OpportunityRequirementKind::item, 5, 8, 0, "Swamp Goo (Creepy)", kObjects37 },
-    { OpportunityRequirementKind::item, 3, 5, 0, "Tree (Creepy)", kObjects38 },
+    { OpportunityRequirementKind::item, 2, 3, "Cauldron (Creepy)", kObjects37 },
+    { OpportunityRequirementKind::item, 5, 8, "Swamp Goo (Creepy)", kObjects38 },
+    { OpportunityRequirementKind::item, 3, 5, "Tree (Creepy)", kObjects39 },
 };
 
 static constexpr OpportunityRequirement kRequirements_pumpkin[] = {
-    { OpportunityRequirementKind::item, 1, 1, 0, "Giant Pumpkin (Creepy)", kObjects39 },
-    { OpportunityRequirementKind::item, 4, 6, 0, "Pumpkin (Creepy)", kObjects40 },
-    { OpportunityRequirementKind::bench, 2, 4, 0, "Benches on the paths", {} },
+    { OpportunityRequirementKind::item, 1, 1, "Giant Pumpkin (Creepy)", kObjects40 },
+    { OpportunityRequirementKind::item, 4, 6, "Pumpkin (Creepy)", kObjects41 },
+    { OpportunityRequirementKind::bench, 2, 4, "Benches on the paths", {} },
 };
 
 static constexpr OpportunityRequirement kRequirements_cogs[] = {
-    { OpportunityRequirementKind::item, 8, 12, 0, "Cogwheel or Small Cogwheel (Mechanical)", kObjects41 },
-    { OpportunityRequirementKind::item, 3, 5, 0, "Pipe Section (Mechanical)", kObjects42 },
+    { OpportunityRequirementKind::item, 8, 12, "Cogwheel or Small Cogwheel (Mechanical)", kObjects42 },
+    { OpportunityRequirementKind::item, 3, 5, "Pipe Section (Mechanical)", kObjects43 },
 };
 
 static constexpr OpportunityRequirement kRequirements_meaning[] = {
-    { OpportunityRequirementKind::theme, 6, 9, 0, "Abstract items", kObjects43 },
-    { OpportunityRequirementKind::bench, 2, 4, 0, "Benches on the paths", {} },
+    { OpportunityRequirementKind::theme, 6, 9, "Abstract items", kObjects44 },
+    { OpportunityRequirementKind::bench, 2, 4, "Benches on the paths", {} },
 };
 
 static constexpr OpportunityRequirement kRequirements_moon[] = {
-    { OpportunityRequirementKind::item, 1, 1, 0, "Space Rocket (Space)", kObjects44 },
-    { OpportunityRequirementKind::theme, 3, 5, 0, "Space items", kObjects45 },
+    { OpportunityRequirementKind::item, 1, 1, "Space Rocket (Space)", kObjects45 },
+    { OpportunityRequirementKind::theme, 3, 5, "Space items", kObjects46 },
 };
 
 static constexpr OpportunityRequirement kRequirements_fountains[] = {
-    { OpportunityRequirementKind::item, 4, 6, 0, "Geometric Fountain, Dolphin Fountain, Elephant Fountain or Fountain", kObjects46 },
-    { OpportunityRequirementKind::groundPlanting, 4, 8, 0, "Garden beds, bushes or shrubs at ground level", kObjects1 },
+    { OpportunityRequirementKind::item, 4, 6, "Geometric Fountain, Dolphin Fountain, Elephant Fountain or Fountain", kObjects47 },
+    { OpportunityRequirementKind::groundPlanting, 4, 8, "Garden beds, bushes or shrubs at ground level", kObjects1 },
 };
 
 static constexpr OpportunityRequirement kRequirements_horse[] = {
-    { OpportunityRequirementKind::item, 3, 5, 0, "Horse Statue, Horseman Statue or Unicorn Statue", kObjects47 },
-    { OpportunityRequirementKind::tree, 5, 8, 0, "Trees", kObjects4 },
-    { OpportunityRequirementKind::groundPlanting, 3, 6, 0, "Garden beds, bushes or shrubs at ground level", kObjects1 },
+    { OpportunityRequirementKind::item, 3, 5, "Horse Statue, Horseman Statue or Unicorn Statue", kObjects48 },
+    { OpportunityRequirementKind::tree, 5, 8, "Trees of any kind", kObjects17 },
+    { OpportunityRequirementKind::groundPlanting, 3, 6, "Garden beds, bushes or shrubs at ground level", kObjects1 },
 };
 
 static constexpr OpportunityRequirement kRequirements_topiary[] = {
-    { OpportunityRequirementKind::item, 5, 8, 0, "Shaped trees: alligator, squirrel, heart, club, diamond or spade", kObjects48 },
-    { OpportunityRequirementKind::item, 8, 12, 0, "Hedge or Conifer Hedge", kObjects9 },
+    { OpportunityRequirementKind::item, 5, 8, "Shaped trees: alligator, squirrel, heart, club, diamond or spade", kObjects49 },
+    { OpportunityRequirementKind::item, 8, 12, "Hedge or Conifer Hedge", kObjects9 },
 };
 
 static constexpr OpportunityRequirement kRequirements_willow[] = {
-    { OpportunityRequirementKind::item, 4, 6, 0, "Weeping Willow Tree", kObjects49 },
-    { OpportunityRequirementKind::item, 3, 5, 0, "Bulrushes", kObjects11 },
-    { OpportunityRequirementKind::bench, 4, 6, 0, "Benches on the paths", {} },
+    { OpportunityRequirementKind::item, 4, 6, "Weeping Willow Tree", kObjects50 },
+    { OpportunityRequirementKind::item, 3, 5, "Bulrushes", kObjects11 },
+    { OpportunityRequirementKind::bench, 4, 6, "Benches on the paths", {} },
 };
 
 static constexpr OpportunityRequirement kRequirements_staycation[] = {
-    { OpportunityRequirementKind::item, 6, 8, 0, "Palm Tree or Canary Palm Tree", kObjects50 },
-    { OpportunityRequirementKind::stall, 1, 1, 0, "Fruity Ices, Ice Cream Cones or Sunglasses Stall, open", kObjects51 },
+    { OpportunityRequirementKind::item, 6, 8, "Palm Tree or Canary Palm Tree", kObjects51 },
+    { OpportunityRequirementKind::stall, 1, 1, "Fruity Ices, Ice Cream Cones or Sunglasses Stall, open", kObjects52 },
 };
 
 static constexpr OpportunityRequirement kRequirements_extratime[] = {
-    { OpportunityRequirementKind::theme, 4, 6, 0, "Sports items", kObjects52 },
-    { OpportunityRequirementKind::stall, 1, 1, 0, "Drinks Stall, Lemonade or Ice Cream Cones, open", kObjects53 },
+    { OpportunityRequirementKind::theme, 4, 6, "Sports items", kObjects53 },
+    { OpportunityRequirementKind::stall, 1, 1, "Drinks Stall, Lemonade or Ice Cream Cones, open", kObjects54 },
 };
 
 static constexpr OpportunityRequirement kRequirements_rushhour[] = {
-    { OpportunityRequirementKind::large, 2, 3, 0, "Urban scenery, 1x2 tiles or larger", kObjects54 },
-    { OpportunityRequirementKind::lamp, 4, 6, 0, "Lamps on the paths", {} },
+    { OpportunityRequirementKind::large, 2, 3, "Urban scenery, 1x2 tiles or larger", kObjects55 },
+    { OpportunityRequirementKind::lamp, 4, 6, "Lamps on the paths", {} },
 };
 
 static constexpr OpportunityRequirement kRequirements_desert[] = {
-    { OpportunityRequirementKind::item, 6, 9, 0, "Cactus", kObjects55 },
-    { OpportunityRequirementKind::bench, 2, 4, 0, "Benches on the paths", {} },
-    { OpportunityRequirementKind::stall, 1, 1, 0, "Drinks Stall, Lemonade or Fruity Ices, open", kObjects56 },
+    { OpportunityRequirementKind::item, 6, 9, "Cactus", kObjects56 },
+    { OpportunityRequirementKind::bench, 2, 4, "Benches on the paths", {} },
+    { OpportunityRequirementKind::stall, 1, 1, "Drinks Stall, Lemonade or Fruity Ices, open", kObjects57 },
 };
 
 static constexpr OpportunityRequirement kRequirements_charleston[] = {
-    { OpportunityRequirementKind::item, 3, 4, 0, "Jazz Band Member (Roaring Twenties)", kObjects57 },
-    { OpportunityRequirementKind::item, 1, 2, 0, "Period Automobile or Period Truck (Roaring Twenties)", kObjects58 },
+    { OpportunityRequirementKind::item, 3, 4, "Jazz Band Member (Roaring Twenties)", kObjects58 },
+    { OpportunityRequirementKind::item, 1, 2, "Period Automobile or Period Truck (Roaring Twenties)", kObjects59 },
 };
 
 static constexpr OpportunityRequirement kRequirements_quiff[] = {
-    { OpportunityRequirementKind::item, 1, 1, 0, "Singer with Quiff (Rock 'n' Roll)", kObjects59 },
-    { OpportunityRequirementKind::item, 3, 4, 0, "Band Member (Rock 'n' Roll)", kObjects60 },
-    { OpportunityRequirementKind::item, 2, 3, 0, "Small Speaker or Large Speaker (Rock 'n' Roll)", kObjects61 },
-    { OpportunityRequirementKind::item, 1, 2, 0, "1950s Car or Hot Rod Car (Rock 'n' Roll)", kObjects62 },
+    { OpportunityRequirementKind::item, 1, 1, "Singer with Quiff (Rock 'n' Roll)", kObjects60 },
+    { OpportunityRequirementKind::item, 3, 4, "Band Member (Rock 'n' Roll)", kObjects61 },
+    { OpportunityRequirementKind::item, 2, 3, "Small Speaker or Large Speaker (Rock 'n' Roll)", kObjects62 },
+    { OpportunityRequirementKind::item, 1, 2, "1950s Car or Hot Rod Car (Rock 'n' Roll)", kObjects63 },
 };
 
 static constexpr OpportunityRequirement kRequirements_heroes[] = {
-    { OpportunityRequirementKind::theme, 5, 8, 0, "Mythological items", kObjects63 },
-    { OpportunityRequirementKind::large, 1, 1, 0, "Mythological scenery, 1x2 tiles or larger", kObjects64 },
+    { OpportunityRequirementKind::theme, 5, 8, "Mythological items", kObjects64 },
+    { OpportunityRequirementKind::large, 1, 1, "Mythological scenery, 1x2 tiles or larger", kObjects65 },
 };
 
 static constexpr OpportunityRequirement kRequirements_safari[] = {
-    { OpportunityRequirementKind::item, 3, 4, 0, "Giraffe, Hippo, Lion, Rhino or Zebra (Africa)", kObjects65 },
-    { OpportunityRequirementKind::item, 3, 5, 0, "Flamingos (Africa)", kObjects66 },
-    { OpportunityRequirementKind::tree, 4, 6, 0, "Trees", kObjects4 },
+    { OpportunityRequirementKind::item, 3, 4, "Giraffe, Hippo, Lion, Rhino or Zebra (Africa)", kObjects66 },
+    { OpportunityRequirementKind::item, 3, 5, "Flamingos (Africa)", kObjects67 },
+    { OpportunityRequirementKind::tree, 4, 6, "Trees of any kind", kObjects17 },
 };
 
 static constexpr OpportunityRequirement kRequirements_blossom[] = {
-    { OpportunityRequirementKind::item, 6, 8, 0, "Japanese Cherry Tree or Japanese Cherry Blossom Tree (Asia)", kObjects67 },
-    { OpportunityRequirementKind::item, 3, 5, 0, "Ball Lantern or Tall Lantern (Asia)", kObjects68 },
-    { OpportunityRequirementKind::bench, 4, 6, 0, "Benches on the paths", {} },
+    { OpportunityRequirementKind::item, 6, 8, "Japanese Cherry Tree or Japanese Cherry Blossom Tree (Asia)", kObjects68 },
+    { OpportunityRequirementKind::item, 3, 5, "Ball Lantern or Tall Lantern (Asia)", kObjects69 },
+    { OpportunityRequirementKind::bench, 4, 6, "Benches on the paths", {} },
 };
 
 static constexpr OpportunityRequirement kRequirements_carnival[] = {
-    { OpportunityRequirementKind::item, 3, 5, 0, "Mardi Gras Dancer (South America)", kObjects69 },
-    { OpportunityRequirementKind::item, 2, 3, 0, "Animated Balloons (South America)", kObjects70 },
-    { OpportunityRequirementKind::stall, 1, 1, 0, "Balloon Stall or Hat Stall, open", kObjects71 },
+    { OpportunityRequirementKind::item, 3, 5, "Mardi Gras Dancer (South America)", kObjects70 },
+    { OpportunityRequirementKind::item, 2, 3, "Animated Balloons (South America)", kObjects71 },
+    { OpportunityRequirementKind::stall, 1, 1, "Balloon Stall or Hat Stall, open", kObjects72 },
 };
 
 static constexpr OpportunityRequirement kRequirements_scream[] = {
-    { OpportunityRequirementKind::groundPlanting, 8, 12, 0, "Garden beds, bushes or shrubs at ground level", kObjects1 },
-    { OpportunityRequirementKind::tree, 8, 12, 3, "Trees, of at least 3 different kinds", kObjects4 },
-    { OpportunityRequirementKind::bench, 4, 6, 0, "Benches on the paths", {} },
+    { OpportunityRequirementKind::groundPlanting, 8, 12, "Garden beds, bushes or shrubs at ground level", kObjects1 },
+    { OpportunityRequirementKind::tree, 8, 12, "Trees of any kind", kObjects17 },
+    { OpportunityRequirementKind::bench, 4, 6, "Benches on the paths", {} },
 };
 
 static constexpr OpportunityRequirement kRequirements_birds[] = {
-    { OpportunityRequirementKind::tree, 12, 16, 5, "Trees, of at least 5 different kinds", kObjects4 },
-    { OpportunityRequirementKind::item, 2, 4, 0, "Bulrushes", kObjects11 },
+    { OpportunityRequirementKind::item, 6, 8, "Norway Spruce Tree", kObjects73 },
+    { OpportunityRequirementKind::item, 6, 8, "European Larch Tree", kObjects74 },
+    { OpportunityRequirementKind::item, 2, 4, "Bulrushes", kObjects11 },
 };
 
 static constexpr OpportunityDefinition kOpportunities[] = {
     { "samhain", "Second Samhain",
       "This year, an alternative celebration called \"Second Samhain\" has become extremely popular. People summon Celtic ghosts by burning the branches and logs of birch trees, and look for the silhouettes of their ancestors in the rising smoke. A ride where pale figures appear in the dark would surely get us noticed.",
-      "Haunted House or Ghost Train", kObjects72, kRequirements_samhain },
+      "Haunted House or Ghost Train", kObjects75, kRequirements_samhain },
     { "tea", "The Turning Tea Garden",
       "A tea garden in the capital has been built on a slowly turning floor, so that every table sees every flower bed before the pot is empty. People travel for hours to sit there. Our guests could have the same slow view from a painted horse or a gondola, with a cup of something nice afterwards.",
-      "Merry-Go-Round or Ferris Wheel", kObjects73, kRequirements_tea },
-    { "bark", "Bark is Beautiful",
-      "Tree spotting is the new train spotting. Enthusiasts travel for days to tick off a rare cypress, and they would much rather do it from a comfortable seat. A scenic line through a varied collection would have them queueing with binoculars.",
-      "Miniature Railway or Chairlift", kObjects74, kRequirements_bark },
+      "Merry-Go-Round or Ferris Wheel", kObjects76, kRequirements_tea },
+    { "woods", "A Window Seat in the Woods",
+      "A painter has become famous for a hundred pictures of one small wood, all sketched while gliding slowly past it: white birches, dark pines, and the bushes in between. Visitors now travel out to sit where the painter sat. A gentle ride past a wood of our own would give our guests that seat.",
+      "Miniature Railway or Chairlift", kObjects77, kRequirements_woods },
     { "pharaoh", "The Channel Under the Sand",
       "Archaeologists have followed an ancient stone channel under the desert and found a buried temple at its end. Every morning the newspapers describe another chamber. By mine cart through the tunnels, or by boat along the channel, our guests could make the discovery themselves.",
-      "Mine Train Coaster or Log Flume", kObjects75, kRequirements_pharaoh },
+      "Mine Train Coaster or Log Flume", kObjects78, kRequirements_pharaoh },
     { "walkamong", "Lights Over the Hills",
       "Slow, graceful lights have been seen above the hills, and families now camp out with blankets and telescopes to watch them dance. Everybody wonders what it is like to sit inside one. We could let them take the controls.",
-      "Flying Saucers or Motion Simulator", kObjects76, kRequirements_walkamong },
+      "Flying Saucers or Motion Simulator", kObjects79, kRequirements_walkamong },
     { "cheese", "The Hedgerow Mice",
       "A picture book about a family of field mice has become the most borrowed book in the country. Every night they dash through the hedgerow, round one sharp corner after another, to reach the cheese on the far side. Children want to know how it feels to run along.",
-      "Wooden Wild Mouse, Steel Wild Mouse or Spinning Wild Mouse", kObjects77, kRequirements_cheese },
+      "Wooden Wild Mouse, Steel Wild Mouse or Spinning Wild Mouse", kObjects80, kRequirements_cheese },
     { "lake", "The Lake Monster Inquiry",
       "A government inquiry has concluded that the lake monster \"cannot be ruled out\". Boat bookings have tripled. Our own water has never had a sighting, but some large bones and suspicious reeds along the shore could change that.",
-      "Boat Hire or Submarine Ride", kObjects78, kRequirements_lake },
+      "Boat Hire or Submarine Ride", kObjects81, kRequirements_lake },
     { "checkmate", "The Walking Chess Problem",
       "A grandmaster has published a chess problem so large that it has to be walked. People pace it out on town squares, stopping at every turn to think. A winding path between hedges, watched over by kings and queens, asks for the same patience and the same small moment of triumph.",
-      "Maze or Mini Golf", kObjects79, kRequirements_checkmate },
+      "Maze or Mini Golf", kObjects82, kRequirements_checkmate },
     { "lamplight", "Lamplight Evenings",
       "When the power failed in the capital, people lit lanterns and climbed the hills to see the city glow. They liked it so much that they now do it every week. From high above a path of lamps, our guests could have that view without the climb.",
-      "Ferris Wheel or Observation Tower", kObjects80, kRequirements_lamplight },
+      "Ferris Wheel or Observation Tower", kObjects83, kRequirements_lamplight },
     { "chariot", "The Mosaic of the Great Race",
       "A Roman mosaic has been uncovered that shows a chariot race, but the corner with the winner is missing. The whole country is taking sides. We could let our guests settle it, racing side by side past statues and columns.",
-      "Steeplechase or Go-Karts", kObjects81, kRequirements_chariot },
+      "Steeplechase or Go-Karts", kObjects84, kRequirements_chariot },
     { "bones", "The Lamp in the Tunnel",
       "Deep in a disused mine, a surveyor's lamp has lit up a complete dinosaur, curled up as if asleep. Visitors now ride the old mine railway down to see it. A train of our own, winding between ancient bones, would bring that moment to daylight.",
-      "Mine Train Coaster or Mine Ride Coaster", kObjects82, kRequirements_bones },
+      "Mine Train Coaster or Mine Ride Coaster", kObjects85, kRequirements_bones },
     { "goldrush", "Gold in the Stream",
       "Hikers have found glittering grains in a mountain stream, and weekend prospectors are packing pans and tents. The old miners came up by rail and sent their timber down by water. A ride along either route, past huts and wagons, would take guests back to those days.",
-      "Mine Train Coaster or Log Flume", kObjects75, kRequirements_goldrush },
+      "Mine Train Coaster or Log Flume", kObjects78, kRequirements_goldrush },
     { "sailor", "The Captain's Logbook",
       "A sea captain's logbook has been found in an attic, with a hand-drawn map and pages that still smell of salt. Families read a chapter aloud every evening and dream of setting sail. A deck that rolls beneath their feet, or a boat that meets the spray, would carry them into the story.",
-      "Pirate Ship or Splash Boats", kObjects83, kRequirements_sailor },
+      "Pirate Ship or Splash Boats", kObjects86, kRequirements_sailor },
     { "joust", "The Tournament Returns",
       "A restored castle has held its first tournament in five hundred years. The crowd fell silent as the horses set off side by side, and then cheered until dusk. Our guests could take the saddle themselves, with towers and banners in view.",
-      "Steeplechase", kObjects84, kRequirements_joust },
+      "Steeplechase", kObjects87, kRequirements_joust },
     { "quiet", "The Unhurried Traveller",
       "A travel writer has crossed a continent without hurrying once, and the book now lies on every bedside table. Its loveliest chapter is a slow journey past temple gardens, with a distant gong marking the hours. Readers would love to drift through a page of it.",
-      "Boat Hire, Chairlift or Miniature Railway", kObjects85, kRequirements_quiet },
+      "Boat Hire, Chairlift or Miniature Railway", kObjects88, kRequirements_quiet },
     { "summer", "The First Snow",
       "Snow has fallen in a valley that had not seen any for a hundred years, and whole villages carried their grandparents' sledges out of the attic. The pictures have made everyone long for winter. A fast run past snowmen, with something hot at the bottom, is all it takes.",
-      "Bobsleigh Coaster or Alpine Coaster", kObjects86, kRequirements_summer },
+      "Bobsleigh Coaster or Alpine Coaster", kObjects89, kRequirements_summer },
     { "sugar", "The Sugar Village",
       "A confectioner has built a whole fairground out of sugar, with a striped slide and a tiny roundabout that really turns. Children press their noses to the shop window and ask how to get in. With giant sweets around our own slide or merry-go-round, the answer would be: this way.",
-      "Spiral Slide or Merry-Go-Round", kObjects87, kRequirements_sugar },
+      "Spiral Slide or Merry-Go-Round", kObjects90, kRequirements_sugar },
     { "small", "The View from the Grass",
       "A nature film shot entirely between blades of grass has enchanted the country. Beetles trundle past like carriages and dragonflies hover like airships. Among giant plants, our guests could join the traffic of the meadow.",
-      "Mini Helicopters or Car Ride", kObjects88, kRequirements_small },
+      "Mini Helicopters or Car Ride", kObjects91, kRequirements_small },
     { "lost", "The River on No Map",
       "An expedition has come home with drawings of a river that no map shows, where the trees close overhead and flowers drop into the water. The exhibition is full every day. A raft drifting under thick leaves would let visitors travel the river instead of looking at it.",
-      "River Rapids or River Rafts", kObjects89, kRequirements_lost },
+      "River Rapids or River Rafts", kObjects92, kRequirements_lost },
     { "cauldron", "The Witch's Cottage",
       "A collection of old forest tales has been reprinted, and everybody's favourite is the one about the leaning cottage. Its doors open by themselves, and there is always something warm in the pot for those who dare to go in. Readers are looking for the real one.",
-      "Crooked House or Haunted House", kObjects90, kRequirements_cauldron },
+      "Crooked House or Haunted House", kObjects93, kRequirements_cauldron },
     { "pumpkin", "The Pumpkin Fields",
       "In a good autumn the pumpkin fields glow orange right to the horizon, and this is the best autumn in memory. People climb church towers to see it. A patch of our own, with a ride that rises above it, would give everyone a turn at the top.",
-      "Ferris Wheel or Observation Tower", kObjects80, kRequirements_pumpkin },
+      "Ferris Wheel or Observation Tower", kObjects83, kRequirements_pumpkin },
     { "cogs", "The Clockmaker's Railway",
       "Behind a dusty shop front, a clockmaker's life's work has been found: a clock as big as a room, with a little train that circles it every hour and tiny figures pedalling round the rim. Crowds wait for it to strike. We could let them ride among the wheels themselves.",
-      "Miniature Railway or Monorail Cycles", kObjects91, kRequirements_cogs },
+      "Miniature Railway or Monorail Cycles", kObjects94, kRequirements_cogs },
     { "meaning", "Shapes from Above",
       "A sculptor has filled a meadow with strange shapes that make no sense from the ground. Seen from a balloon, they join into a single picture. The balloon is booked until next year, but we have other ways of getting people up there.",
-      "Lift or Observation Tower", kObjects92, kRequirements_meaning },
+      "Lift or Observation Tower", kObjects95, kRequirements_meaning },
     { "moon", "Countdown",
       "A new rocket stands on the launch pad, and every evening families gather in front of the television to count down together. Children have built capsules out of kitchen chairs. We could offer them a proper seat, and a proper launch.",
-      "Launched Freefall, Reverse Freefall Coaster or Motion Simulator", kObjects93, kRequirements_moon },
+      "Launched Freefall, Reverse Freefall Coaster or Motion Simulator", kObjects96, kRequirements_moon },
     { "fountains", "The Summer of Fountains",
       "Towns all over the country have switched their old fountains back on, and children run laughing through the spray. It has become the picture of the summer. A ride that ends in a splash belongs right in the middle of it.",
-      "Splash Boats, Dinghy Slide or Water Coaster", kObjects94, kRequirements_fountains },
+      "Splash Boats, Dinghy Slide or Water Coaster", kObjects97, kRequirements_fountains },
     { "horse", "The Horses That Gallop at Night",
       "Restorers have cleaned a row of stone horses in an old palace garden, and a gardener swears that their hooves are muddy every morning. Children beg to stay up and see them run. We could set stone horses beside the ones that really do.",
-      "Merry-Go-Round or Steeplechase", kObjects95, kRequirements_horse },
+      "Merry-Go-Round or Steeplechase", kObjects98, kRequirements_horse },
     { "topiary", "The Green Menagerie",
       "A gardener has spent forty years clipping hedges into animals, and has now opened the gate. Visitors wander from green squirrel to green alligator and lose all sense of time. A garden where getting lost is part of the fun would suit them perfectly.",
-      "Maze or Mini Golf", kObjects79, kRequirements_topiary },
+      "Maze or Mini Golf", kObjects82, kRequirements_topiary },
     { "willow", "The Boat Under the Willows",
       "The song of the year is about two people in a small boat, drifting under the willows until the stars come out. Couples everywhere are looking for the place it describes. We have the boats. Now we need the willows.",
-      "Boat Hire or River Rafts", kObjects96, kRequirements_willow },
+      "Boat Hire or River Rafts", kObjects99, kRequirements_willow },
     { "staycation", "The Island on the Postcard",
       "A postcard of a small island arrived sixty years late, and its picture of palms and clear water has been in every newspaper. Nobody can find out where it is. Guests who arrive by boat, or slide straight into the lagoon, might believe they have.",
-      "Boat Hire or Dinghy Slide", kObjects97, kRequirements_staycation },
+      "Boat Hire or Dinghy Slide", kObjects100, kRequirements_staycation },
     { "extratime", "The Village Games",
       "The village games are back: badminton on the green, football by the brook, and a ribbon for everyone who takes part. Neighbours who had never spoken are now team mates. A friendly contest of our own, with a cold drink for winners and losers alike, would fit right in.",
-      "Mini Golf or Go-Karts", kObjects98, kRequirements_extratime },
+      "Mini Golf or Go-Karts", kObjects101, kRequirements_extratime },
     { "rushhour", "The Model Town",
       "For thirty years, a retired postal worker has been building a model of their home town in the garden, with lit windows and tiny vehicles gliding between the houses. Visitors all say the same: if only we could get in. At our size, they can.",
-      "Car Ride, Miniature Railway or Monorail", kObjects99, kRequirements_rushhour },
+      "Car Ride, Miniature Railway or Monorail", kObjects102, kRequirements_rushhour },
     { "desert", "Dancing Dust",
       "Travellers in the desert have filmed dozens of small whirlwinds spinning between the cactuses, as if dancing with each other. The film is strangely beautiful, and everyone has seen it. A ride that whirls the same way would let guests join the dance.",
-      "Corkscrew Coaster, Twist or Heartline Twister Coaster", kObjects100, kRequirements_desert },
+      "Corkscrew Coaster, Twist or Heartline Twister Coaster", kObjects103, kRequirements_desert },
     { "charleston", "The Lost Reel of Film",
       "A reel of film from the twenties has turned up in a cinema cellar. It shows a summer evening at a fairground: polished cars at the gate, a jazz band playing, and a wooden coaster rattling past behind them. People leave the screening wishing they had been there.",
-      "Virginia Reel, Side-Friction Coaster or Wooden Coaster", kObjects101, kRequirements_charleston },
+      "Virginia Reel, Side-Friction Coaster or Wooden Coaster", kObjects104, kRequirements_charleston },
     { "quiff", "The Jukebox Summer",
       "Somebody repaired an old jukebox and put it out on the pavement, and the whole street danced the twist until morning beside a row of gleaming cars. Now every town wants a night like that. We have a ride that knows the dance, and a track for the drivers.",
-      "Twist or Go-Karts", kObjects102, kRequirements_quiff },
+      "Twist or Go-Karts", kObjects105, kRequirements_quiff },
     { "heroes", "The Winged Horse",
       "A new translation of an ancient myth has readers spellbound. In its finest scene, the hero clings to a winged horse and sweeps over the heads of the monsters, feet dangling in the air. We happen to have a ride that feels exactly like that.",
-      "Flying Coaster, Inverted Coaster or Compact Inverted Coaster", kObjects103, kRequirements_heroes },
+      "Flying Coaster, Inverted Coaster or Compact Inverted Coaster", kObjects106, kRequirements_heroes },
     { "safari", "Morning at the Waterhole",
       "A film crew left a camera at a waterhole, and millions now begin their day watching giraffes and flamingos come down to drink. It is the calmest hour on television. A gentle tour past the animals would let our guests be there in person.",
-      "Miniature Railway, Car Ride or Monster Trucks", kObjects104, kRequirements_safari },
+      "Miniature Railway, Car Ride or Monster Trucks", kObjects107, kRequirements_safari },
     { "blossom", "Eleven Days of Blossom",
       "The cherry trees will be in flower for just eleven days, and people are taking time off to see them. The old custom is to pass slowly through the blossom without saying a word. From just above the branches, or from the water with petals floating by, it would be unforgettable.",
-      "Suspended Monorail, Chairlift or Boat Hire", kObjects105, kRequirements_blossom },
+      "Suspended Monorail, Chairlift or Boat Hire", kObjects108, kRequirements_blossom },
     { "carnival", "The Whirling Parade",
       "The great carnival is on tour, and its star is a dance in which the performers whirl until their skirts stand out like bright wheels. Everybody who sees it wants to try. We have just the ride for people who would like to spin with the dancers.",
-      "Enterprise or Twist", kObjects106, kRequirements_carnival },
+      "Enterprise or Twist", kObjects109, kRequirements_carnival },
     { "scream", "One Second of Sky",
       "A famous mountaineer was asked about the best view in the world. The answer was not a peak, but the one second at the top of a roller coaster, when there is nothing ahead but sky. If we have a tall one, let us make sure that there is something lovely to see below.",
-      "Hypercoaster, Giga Coaster, Twister Coaster or Vertical Drop Coaster", kObjects107, kRequirements_scream },
+      "Hypercoaster, Giga Coaster, Twister Coaster or Vertical Drop Coaster", kObjects110, kRequirements_scream },
     { "birds", "At Eye Level with the Birds",
-      "Birdwatchers have found that birds are far less shy when you meet them at their own height, and treetop walks are opening everywhere. A coaster that swoops between different trees, with nothing beneath your feet but air, would show guests the forest as a swallow sees it.",
-      "Flying Coaster, Lay-down Coaster, Suspended Swinging Coaster or Mini Suspended Coaster", kObjects108, kRequirements_birds },
+      "Birdwatchers have found that birds are far less shy when you meet them at their own height, and treetop walks are opening everywhere. A coaster that swoops between spruces and larches, with nothing beneath your feet but air, would show guests the forest as a swallow sees it.",
+      "Flying Coaster, Lay-down Coaster, Suspended Swinging Coaster or Mini Suspended Coaster", kObjects111, kRequirements_birds },
 };
 // clang-format on
 

@@ -19,6 +19,7 @@
 #include <openrct2/OpenRCT2.h>
 #include <openrct2/ParkImporter.h>
 #include <openrct2/core/MemoryStream.h>
+#include <openrct2/entity/Guest.h>
 #include <openrct2/management/Award.h>
 #include <openrct2/management/MarketingOpportunity.h>
 #include <openrct2/management/Research.h>
@@ -38,7 +39,8 @@
 
 using namespace OpenRCT2;
 
-// A small park with one ferris wheel. "tea" and "lamplight" are won with one; "bark" is not.
+// A small park with one ferris wheel. "tea" and "lamplight" are won with one;
+// "woods" is not.
 class MarketingOpportunityTests : public testing::Test
 {
 protected:
@@ -130,7 +132,6 @@ TEST_F(MarketingOpportunityTests, definitions_are_sound)
         {
             EXPECT_GT(requirement.min, 0);
             EXPECT_LE(requirement.min, requirement.max);
-            EXPECT_LE(requirement.kinds, requirement.min);
             if (requirement.kind == OpportunityRequirementKind::stall)
             {
                 for (const auto id : requirement.objects)
@@ -161,7 +162,7 @@ TEST_F(MarketingOpportunityTests, offer_picks_amounts_and_keeps_the_limit)
 
 TEST_F(MarketingOpportunityTests, only_suitable_rides_count)
 {
-    MarketingOpportunityOffer(getGameState(), *MarketingOpportunityFind("bark"));
+    MarketingOpportunityOffer(getGameState(), *MarketingOpportunityFind("woods"));
     MarketingOpportunityOffer(getGameState(), *MarketingOpportunityFind("lamplight"));
     EXPECT_TRUE(measure(0).rideId.IsNull());
     EXPECT_EQ(measure(1).rideId, wheel().id);
@@ -213,83 +214,219 @@ TEST_F(MarketingOpportunityTests, won_only_with_an_open_ride_and_stays_won)
     auto progress = measure();
     for (size_t i = 0; i < progress.counts.size(); i++)
         progress.counts[i] = state().open[0].amounts[i];
-    EXPECT_TRUE(progress.isComplete(*MarketingOpportunityFind("lamplight"), state().open[0]));
+    EXPECT_TRUE(progress.isComplete(state().open[0]));
     progress.rideOpen = false;
-    EXPECT_FALSE(progress.isComplete(*MarketingOpportunityFind("lamplight"), state().open[0]));
+    EXPECT_FALSE(progress.isComplete(state().open[0]));
 
     // Nothing of what it needs is there, but once won that no longer matters.
     MarketingOpportunityFulfil(getGameState(), 0, wheel().id);
     ASSERT_EQ(state().rewards.size(), 1u);
-    for (int32_t day = 1; day < kOpportunityDaysReward; day++)
+    // The guests come for four months, the income lasts a park year.
+    auto& park = getGameState().park;
+    wheel().value = 2.00_GBP;
+    for (int32_t day = 1; day <= kOpportunityDaysIncome; day++)
+    {
+        EXPECT_EQ(MarketingOpportunityApplyGuestBoost(park, 640), day <= kOpportunityDaysGuests ? 800u : 640u);
+        EXPECT_EQ(MarketingOpportunityRideWorth(wheel()), 3.00_GBP);
+        ASSERT_EQ(state().rewards.size(), 1u);
         MarketingOpportunityDayUpdate(getGameState());
-    EXPECT_EQ(state().rewards.size(), 1u);
-    MarketingOpportunityDayUpdate(getGameState());
+    }
     EXPECT_TRUE(state().rewards.empty());
+    EXPECT_EQ(MarketingOpportunityRideWorth(wheel()), 2.00_GBP);
 }
 
-TEST_F(MarketingOpportunityTests, two_rewards_at_most_and_others_wait)
+TEST_F(MarketingOpportunityTests, a_waiting_guest_bonus_keeps_its_days)
 {
-    for (const auto* key : { "tea", "lamplight", "pumpkin" })
+    for (const auto* key : { "tea", "lamplight", "pumpkin", "woods" })
     {
         MarketingOpportunityOffer(getGameState(), *MarketingOpportunityFind(key));
         MarketingOpportunityFulfil(getGameState(), 0, wheel().id);
     }
-    ASSERT_EQ(state().rewards.size(), kOpportunityMaxRewards);
-    ASSERT_EQ(state().open.size(), 1u);
-    EXPECT_TRUE(state().open[0].fulfilled);
+    EXPECT_EQ(MarketingOpportunityBringsGuests(state()), (std::vector<bool>{ true, true, true, false }));
+    for (int32_t day = 0; day < kOpportunityDaysGuests; day++)
+    {
+        EXPECT_EQ(state().rewards[3].guestDaysLeft, kOpportunityDaysGuests);
+        MarketingOpportunityDayUpdate(getGameState());
+    }
+    EXPECT_EQ(MarketingOpportunityBringsGuests(state()), (std::vector<bool>{ false, false, false, true }));
+    EXPECT_EQ(state().rewards[3].incomeDaysLeft, kOpportunityDaysIncome - kOpportunityDaysGuests);
+}
 
-    state().rewards[0].daysLeft = 1;
-    MarketingOpportunityDayUpdate(getGameState());
+TEST_F(MarketingOpportunityTests, the_ticket_price_goes_up_and_down_again)
+{
+    auto& park = getGameState().park;
+    park.flags.unset(ParkFlag::noMoney);
+    park.flags.set(ParkFlag::unlockAllPrices);
+    // Wins at a price, changes it to another meanwhile, and returns what the
+    // end makes of it.
+    const auto after = [&](money64 price, money64 raised, money64 changedTo) {
+        state() = {};
+        wheel().price[0] = price;
+        MarketingOpportunityOffer(getGameState(), *MarketingOpportunityFind("tea"));
+        MarketingOpportunityFulfil(getGameState(), 0, wheel().id);
+        EXPECT_EQ(wheel().price[0], raised);
+        wheel().price[0] = changedTo;
+        state().rewards[0].incomeDaysLeft = 1;
+        MarketingOpportunityDayUpdate(getGameState());
+        return wheel().price[0];
+    };
+    EXPECT_EQ(after(2.00_GBP, 3.00_GBP, 3.00_GBP), 2.00_GBP);
+    EXPECT_EQ(after(2.00_GBP, 3.00_GBP, 6.00_GBP), 4.00_GBP);     // raised further
+    EXPECT_EQ(after(2.00_GBP, 3.00_GBP, 2.50_GBP), 2.00_GBP);     // not below before
+    EXPECT_EQ(after(2.00_GBP, 3.00_GBP, 1.00_GBP), 1.00_GBP);     // lowered: kept
+    EXPECT_EQ(after(0.00_GBP, 0.00_GBP, 0.00_GBP), 0.00_GBP);     // stays free
+    EXPECT_EQ(after(18.00_GBP, 20.00_GBP, 20.00_GBP), 18.00_GBP); // the most
+
+    // Where rides are free because the entrance is paid, there is no price.
+    park.flags.unset(ParkFlag::unlockAllPrices, ParkFlag::freeEntry);
+    EXPECT_EQ(after(2.00_GBP, 2.00_GBP, 2.00_GBP), 2.00_GBP);
+
+    // Without money, only the guests are left.
+    park.flags.set(ParkFlag::noMoney);
+    MarketingOpportunityOffer(getGameState(), *MarketingOpportunityFind("tea"));
+    MarketingOpportunityFulfil(getGameState(), 0, wheel().id);
+    EXPECT_EQ(state().rewards.back().incomeDaysLeft, 0);
+    EXPECT_EQ(state().rewards.back().guestDaysLeft, kOpportunityDaysGuests);
+}
+
+TEST_F(MarketingOpportunityTests, counts_for_rides_that_are_not_open)
+{
+    MarketingOpportunityOffer(getGameState(), *MarketingOpportunityFind("lamplight"));
+    const auto open = MarketingOpportunityMeasureRides(getGameState(), state().open)[0];
+    ASSERT_EQ(open.size(), 1u);
+    EXPECT_TRUE(open[0].rideOpen);
+    for (const auto status : { RideStatus::closed, RideStatus::testing })
+    {
+        wheel().status = status;
+        const auto rides = MarketingOpportunityMeasureRides(getGameState(), state().open)[0];
+        ASSERT_EQ(rides.size(), 1u);
+        EXPECT_EQ(rides[0].rideId, wheel().id);
+        EXPECT_FALSE(rides[0].rideOpen);
+        EXPECT_EQ(rides[0].counts, open[0].counts);
+    }
+
+    // Without any ride there is still something to show.
+    MarketingOpportunityOffer(getGameState(), *MarketingOpportunityFind("woods"));
+    const auto none = MarketingOpportunityMeasureRides(getGameState(), state().open)[1];
+    ASSERT_EQ(none.size(), 1u);
+    EXPECT_TRUE(none[0].rideId.IsNull());
+    EXPECT_EQ(none[0].counts.size(), state().open[1].amounts.size());
+}
+
+TEST_F(MarketingOpportunityTests, sources_take_turns)
+{
+    const auto definitions = MarketingOpportunityDefinitions();
+    MarketingOpportunityOffer(getGameState(), definitions[0]);
+    auto source = state().open.back().source;
+    EXPECT_LT(source, kOpportunitySources);
+    EXPECT_EQ(state().open.back().month, MONTH_MARCH);
+    for (size_t i = 1; i < 10; i++)
+    {
+        MarketingOpportunityOffer(getGameState(), definitions[i]);
+        source = (source + 1) % kOpportunitySources;
+        EXPECT_EQ(state().open.back().source, source);
+    }
+    MarketingOpportunityFulfil(getGameState(), state().open.size() - 1, wheel().id);
+    EXPECT_EQ(state().rewards[0].source, source);
+    EXPECT_EQ(state().rewards[0].month, MONTH_MARCH);
+}
+
+TEST_F(MarketingOpportunityTests, tells_when_the_next_one_comes)
+{
+    auto& date = getGameState().date;
+    date = Date::FromYMD(0, MONTH_MARCH, kOpportunityOfferDay - 1);
+    EXPECT_EQ(MarketingOpportunityDaysUntilOffer(getGameState()), 1);
+    date = Date::FromYMD(0, MONTH_MARCH, kOpportunityOfferDay); // came today
+    EXPECT_EQ(
+        MarketingOpportunityDaysUntilOffer(getGameState()),
+        Date::GetDaysInMonth(MONTH_MARCH) + Date::GetDaysInMonth(MONTH_APRIL));
+    date = Date::FromYMD(0, MONTH_OCTOBER, 0); // over the end of the year
+    EXPECT_EQ(MarketingOpportunityDaysUntilOffer(getGameState()), Date::GetDaysInMonth(MONTH_OCTOBER) + kOpportunityOfferDay);
+}
+
+TEST_F(MarketingOpportunityTests, every_win_starts_its_reward)
+{
+    for (const auto* key : { "tea", "lamplight", "pumpkin", "woods" })
+    {
+        MarketingOpportunityOffer(getGameState(), *MarketingOpportunityFind(key));
+        MarketingOpportunityFulfil(getGameState(), 0, wheel().id);
+    }
     EXPECT_TRUE(state().open.empty());
-    ASSERT_EQ(state().rewards.size(), kOpportunityMaxRewards);
-    EXPECT_EQ(state().rewards[1].key, "pumpkin");
-    EXPECT_EQ(state().rewards[1].daysLeft, kOpportunityDaysReward);
+    ASSERT_EQ(state().rewards.size(), 4u);
+    EXPECT_EQ(state().rewards[3].key, "woods");
+    EXPECT_EQ(state().rewards[3].guestDaysLeft, kOpportunityDaysGuests);
+    EXPECT_EQ(state().rewards[3].incomeDaysLeft, kOpportunityDaysIncome);
 }
 
 TEST_F(MarketingOpportunityTests, guest_boosts_multiply)
 {
     auto& park = getGameState().park;
     EXPECT_EQ(MarketingOpportunityApplyGuestBoost(park, 640), 640u);
-    state().rewards.push_back({ "tea", wheel().id, 10, 0, {} });
+    state().rewards.push_back({ "tea", wheel().id, 10, 10, {} });
     EXPECT_EQ(MarketingOpportunityApplyGuestBoost(park, 640), 800u);
-    state().rewards.push_back({ "lamplight", wheel().id, 10, 0, {} });
+    state().rewards.push_back({ "lamplight", wheel().id, 10, 10, {} });
     EXPECT_EQ(MarketingOpportunityApplyGuestBoost(park, 640), 1000u);
+    state().rewards.push_back({ "pumpkin", wheel().id, 10, 10, {} });
+    EXPECT_EQ(MarketingOpportunityApplyGuestBoost(park, 640), 1250u);
+
+    // Three is the most.
+    state().rewards.push_back({ "woods", wheel().id, 10, 10, {} });
+    EXPECT_EQ(MarketingOpportunityApplyGuestBoost(park, 640), 1250u);
 }
 
-TEST_F(MarketingOpportunityTests, sponsors_add_half_the_ticket)
+TEST_F(MarketingOpportunityTests, guests_find_the_ride_worth_more)
 {
     auto& park = getGameState().park;
     park.flags.unset(ParkFlag::noMoney);
     park.flags.set(ParkFlag::unlockAllPrices);
-    state().rewards.push_back({ "tea", wheel().id, 10, 0, {} });
-    const auto cash = park.cash;
-    const auto profit = wheel().totalProfit;
-    MarketingOpportunityGuestEnteredRide(wheel(), 2.00_GBP);
-    EXPECT_EQ(park.cash, cash + 1.00_GBP);
-    EXPECT_EQ(wheel().totalProfit, profit + 1.00_GBP);
-    EXPECT_EQ(state().rewards[0].earned, 1.00_GBP);
+    wheel().value = 2.00_GBP;
+    EXPECT_EQ(MarketingOpportunityRideWorth(wheel()), 2.00_GBP);
+    state().rewards.push_back({ "tea", wheel().id, 10, 10, {} });
+    EXPECT_EQ(MarketingOpportunityRideWorth(wheel()), 3.00_GBP);
 
-    // Pay at the gate: rides are free, and the ride's worth counts instead.
-    park.flags.unset(ParkFlag::unlockAllPrices, ParkFlag::freeEntry);
-    wheel().value = 3.00_GBP;
-    MarketingOpportunityGuestEnteredRide(wheel(), 0);
-    EXPECT_EQ(park.cash, cash + 2.50_GBP);
+    // A ride without a value yet has none to raise.
+    wheel().value = kRideValueUndefined;
+    EXPECT_EQ(MarketingOpportunityRideWorth(wheel()), kRideValueUndefined);
+    wheel().value = 2.00_GBP;
 
-    park.flags.set(ParkFlag::noMoney);
-    MarketingOpportunityGuestEnteredRide(wheel(), 0);
-    EXPECT_EQ(park.cash, cash + 2.50_GBP);
-    park.flags.unset(ParkFlag::noMoney);
+    // Guests turn away above twice the worth: 4.00 normally, 6.00 with the
+    // reward.
+    if (getGameState().peepSpawns.empty())
+        getGameState().peepSpawns.push_back({ CoordsXYZD{ wheelTile().toCoordsXY(), 112, 0 } });
+    auto* guest = Park::GenerateGuest();
+    ASSERT_NE(guest, nullptr);
+    guest->outsideOfPark = false;
+    guest->peepFlags = {};
+    guest->cashInPocket = 100.00_GBP;
+    guest->intensity = IntensityRange(0, 15);
+    guest->nauseaTolerance = PeepNauseaTolerance::high;
+    guest->previousRide = RideId::GetNull();
+    getGameState().cheats.ignoreRideIntensity = true;
+    const auto goesAt = [&](money64 price) {
+        wheel().price[0] = price;
+        for (int32_t i = 0; i < 50; i++)
+        {
+            if (guest->shouldGoOnRide(wheel(), StationIndex::FromUnderlying(0), false, true))
+                return true;
+        }
+        return false;
+    };
+    EXPECT_TRUE(goesAt(5.90_GBP));
+    EXPECT_FALSE(goesAt(6.10_GBP));
 
-    // A demolished ride's number may be given to a new ride, which must not inherit the bonus.
+    // A demolished ride's number may be given to a new ride, which must not
+    // inherit the bonus.
     MarketingOpportunityRideDemolished(park, wheel().id);
-    MarketingOpportunityGuestEnteredRide(wheel(), 0);
-    EXPECT_EQ(park.cash, cash + 2.50_GBP);
-    EXPECT_EQ(state().rewards.size(), 1u);
+    EXPECT_EQ(MarketingOpportunityRideWorth(wheel()), 2.00_GBP);
+    EXPECT_FALSE(goesAt(5.90_GBP));
+    EXPECT_TRUE(goesAt(3.90_GBP));
+    getGameState().cheats.ignoreRideIntensity = false;
 }
 
-TEST_F(MarketingOpportunityTests, a_new_one_in_the_middle_of_every_month)
+TEST_F(MarketingOpportunityTests, a_new_one_every_second_month)
 {
-    // Two park years, day by day. None are won, so the oldest one has to make room in time.
+    // Two park years, day by day. None are won, so the oldest has to be gone in
+    // time.
     size_t offers = 0;
     for (int32_t month = 0; month < 2 * MONTH_COUNT; month++)
     {
@@ -303,11 +440,12 @@ TEST_F(MarketingOpportunityTests, a_new_one_in_the_middle_of_every_month)
             if (state().history == newest)
                 continue;
             EXPECT_EQ(day, kOpportunityOfferDay);
+            EXPECT_EQ(month % 2, 0);
             EXPECT_TRUE(MarketingOpportunityIsPossible(getGameState(), *MarketingOpportunityFind(state().open.back().key)));
             offers++;
         }
     }
-    EXPECT_EQ(offers, 2u * MONTH_COUNT);
+    EXPECT_EQ(offers, 1u * MONTH_COUNT);
 }
 
 TEST_F(MarketingOpportunityTests, awards_have_no_limit)
@@ -354,15 +492,15 @@ TEST_F(MarketingOpportunityTests, needs_nothing_the_scenario_forbids)
 TEST_F(MarketingOpportunityTests, adapts_what_older_versions_saved)
 {
     MarketingOpportunityOffer(getGameState(), *MarketingOpportunityFind("tea"));
-    state().open[0].daysLeft = 245;
-    state().rewards.push_back({ "renamed since", wheel().id, 50, 0, {} });
-    state().rewards.push_back({ "lamplight", wheel().id, 50, 0, {} });
+    state().open[0].daysLeft = 400;
+    state().rewards.push_back({ "renamed since", wheel().id, 50, 100, {} });
+    state().rewards.push_back({ "lamplight", wheel().id, 50, 100, {} });
     MarketingOpportunityValidate(state());
     ASSERT_EQ(state().open.size(), 1u);
     EXPECT_EQ(state().open[0].daysLeft, kOpportunityDaysOpen);
     ASSERT_EQ(state().rewards.size(), 1u);
     EXPECT_EQ(state().rewards[0].key, "lamplight");
-    EXPECT_EQ(state().rewards[0].daysLeft, 50);
+    EXPECT_EQ(state().rewards[0].guestDaysLeft, 50);
 }
 
 TEST_F(MarketingOpportunityTests, one_reward_per_ride_type)
@@ -388,7 +526,7 @@ TEST_F(MarketingOpportunityTests, one_reward_per_ride_type)
     EXPECT_FALSE(measure().rideTypeRewarded);
 
     // Parks saved before the type was have only the ride to go by.
-    state().rewards.push_back({ "tea", wheel().id, 10, 0, {} });
+    state().rewards.push_back({ "tea", wheel().id, 10, 10, {} });
     EXPECT_TRUE(measure().rideId.IsNull());
 }
 
@@ -408,7 +546,8 @@ TEST_F(MarketingOpportunityTests, not_offered_when_only_a_rewarded_type_could_wi
     MarketingOpportunityOffer(getGameState(), *MarketingOpportunityFind("tea"));
     MarketingOpportunityFulfil(getGameState(), 1, wheel().id);
     EXPECT_FALSE(MarketingOpportunityIsPossible(getGameState(), lamplight));
-    EXPECT_TRUE(state().open.empty()); // withdrawn
+    EXPECT_EQ(state().open.size(),
+              1u); // what is already on offer stays, for when the reward ends
     EXPECT_EQ(state().rewards.size(), 1u);
 }
 
@@ -416,8 +555,10 @@ TEST_F(MarketingOpportunityTests, saved_and_loaded)
 {
     MarketingOpportunityOffer(getGameState(), *MarketingOpportunityFind("tea"));
     state().open[0].daysLeft = 77;
-    state().open.push_back({ "an opportunity that was removed", { 1, 2 }, 5, false, RideId::GetNull(), {} });
-    state().rewards.push_back({ "lamplight", wheel().id, 33, 12.50_GBP, "some ride" });
+    state().open.push_back({ "an opportunity that was removed", { 1, 2 }, 5, 0, 0 });
+    state().rewards.push_back({ "lamplight", wheel().id, 33, 144, "some ride", 5, MONTH_JULY, 2.00_GBP, 3.00_GBP });
+    const auto nextSource = state().nextSource;
+    const auto source = state().open[0].source;
     const auto amounts = state().open[0].amounts;
     const auto rideId = wheel().id;
 
@@ -437,8 +578,15 @@ TEST_F(MarketingOpportunityTests, saved_and_loaded)
     EXPECT_EQ(state().open[0].daysLeft, 77);
     ASSERT_EQ(state().rewards.size(), 1u);
     EXPECT_EQ(state().rewards[0].rideId, rideId);
-    EXPECT_EQ(state().rewards[0].daysLeft, 33);
-    EXPECT_EQ(state().rewards[0].earned, 12.50_GBP);
+    EXPECT_EQ(state().rewards[0].guestDaysLeft, 33);
+    EXPECT_EQ(state().rewards[0].incomeDaysLeft, 144);
+    EXPECT_EQ(state().rewards[0].source, 5);
+    EXPECT_EQ(state().rewards[0].month, MONTH_JULY);
+    EXPECT_EQ(state().rewards[0].priceBefore, 2.00_GBP);
+    EXPECT_EQ(state().rewards[0].priceRaised, 3.00_GBP);
+    EXPECT_EQ(state().open[0].source, source);
+    EXPECT_EQ(state().open[0].month, MONTH_MARCH);
+    EXPECT_EQ(state().nextSource, nextSource);
     EXPECT_EQ(state().rewards[0].rideType, "some ride");
     ASSERT_EQ(state().history.size(), 1u);
 }

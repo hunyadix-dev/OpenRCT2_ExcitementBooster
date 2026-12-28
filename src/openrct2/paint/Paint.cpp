@@ -10,7 +10,6 @@
 #include "Paint.h"
 
 #include "../Context.h"
-#include "../config/Config.h"
 #include "../core/Money.hpp"
 #include "../core/Numerics.hpp"
 #include "../drawing/Drawing.Sprite.h"
@@ -18,10 +17,9 @@
 #include "../drawing/Drawing.h"
 #include "../drawing/Font.h"
 #include "../drawing/Line.h"
+#include "../entity/MoneyEffect.h"
 #include "../interface/Viewport.h"
-#include "../localisation/Currency.h"
 #include "../localisation/Formatting.h"
-#include "../localisation/LocalisationService.h"
 #include "../paint/Painter.h"
 #include "../profiling/Profiling.h"
 #include "Boundbox.h"
@@ -1081,16 +1079,8 @@ void PaintDrawMoneyStructs(RenderTarget& rt, PaintStringStruct* ps)
         char buffer[256]{};
         FormatStringLegacy(buffer, sizeof(buffer), ps->string_id, &ps->args);
 
-        // Use sprite font unless the currency contains characters unsupported by the sprite font
-        auto forceSpriteFont = false;
-        const auto& currencyDesc = CurrencyDescriptors[EnumValue(Config::Get().general.currencyFormat)];
-        if (LocalisationService_UseTrueTypeFont() && FontSupportsStringSprite(currencyDesc.symbol_unicode))
-        {
-            forceSpriteFont = true;
-        }
-
         drawStringWithYOffsets(
-            rt, buffer, { Drawing::Colour::black }, ps->ScreenPos, reinterpret_cast<int8_t*>(ps->y_offsets), forceSpriteFont,
-            FontStyle::medium);
+            rt, buffer, { Drawing::Colour::black }, ps->ScreenPos, reinterpret_cast<int8_t*>(ps->y_offsets),
+            MoneyEffect::usesSpriteFont(), FontStyle::medium);
     } while ((ps = ps->NextEntry) != nullptr);
 }

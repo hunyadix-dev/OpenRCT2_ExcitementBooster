@@ -153,6 +153,10 @@ namespace OpenRCT2::Drawing::UiTheme
     };
     ContentPalette contentPalette();
 
+    // Small triangles to go through a choice with: quiet, and a little stronger under the mouse.
+    constexpr PaletteIndex kTriangle = static_cast<PaletteIndex>(44);      // (231, 219, 163)
+    constexpr PaletteIndex kTriangleHover = static_cast<PaletteIndex>(42); // (203, 175, 111)
+
     // Fills made in this scope keep their exact palette index, even in a window whose own colours are being
     // translated to the style's tones (where a content colour can share a ramp with the window's colours).
     class ScopedExactFills

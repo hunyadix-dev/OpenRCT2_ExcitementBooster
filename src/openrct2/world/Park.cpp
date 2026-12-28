@@ -86,7 +86,7 @@ namespace OpenRCT2::Park
             // Add ride value
             if (ride.value != kRideValueUndefined)
             {
-                money64 rideValue = ride.value;
+                money64 rideValue = MarketingOpportunityRideWorth(ride);
                 if (ridePricesUnlocked)
                 {
                     rideValue -= ride.price[0];

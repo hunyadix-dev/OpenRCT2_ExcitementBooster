@@ -1281,7 +1281,7 @@ static void ConsoleCommandOpportunities(InteractiveConsole& console, const argum
     {
         for (size_t i = 0; i < state.open.size(); i++)
         {
-            if (state.open[i].key == definition->key && !state.open[i].fulfilled)
+            if (state.open[i].key == definition->key)
             {
                 MarketingOpportunityFulfil(gameState, i, MarketingOpportunityMeasure(gameState, state.open)[i].rideId);
                 return;

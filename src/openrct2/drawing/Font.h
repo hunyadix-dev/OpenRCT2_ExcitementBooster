@@ -21,9 +21,10 @@ enum class FontStyle : uint8_t
     small = 0,
     medium = 1,
     tiny = 2,
+    large = 3, // only the modern font has it, others use medium
 };
 
-constexpr uint8_t kFontStyleCount = 3;
+constexpr uint8_t kFontStyleCount = 3; // that every font has
 constexpr std::array<FontStyle, kFontStyleCount> kFontStyles = { FontStyle::small, FontStyle::medium, FontStyle::tiny };
 
 #ifndef DISABLE_TTF
@@ -45,6 +46,7 @@ struct TTFFontDescriptor
 struct TTFFontSetDescriptor
 {
     TTFFontDescriptor size[kFontStyleCount];
+    TTFFontDescriptor large{};
 };
 
 extern TTFFontSetDescriptor* gCurrentTTFFontSet;

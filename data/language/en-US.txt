@@ -178,7 +178,7 @@ STR_2811    :{RED}Guests are complaining because they can’t find the bathrooms
 
 STR_2824    :{WINDOW_COLOUR_2}Best park bathrooms award
 
-STR_2828    :{WINDOW_COLOUR_2}Most dazzling ride color schemes award
+STR_2828    :{WINDOW_COLOUR_2}Most dazzling ride colors award
 
 STR_2845    :{TOPAZ}Your park has received an award for being ‘The park with the most dazzling choice of color schemes’!
 

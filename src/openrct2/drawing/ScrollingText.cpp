@@ -15,6 +15,7 @@
 #include "../core/CodepointView.hpp"
 #include "../core/EnumUtils.hpp"
 #include "../core/String.hpp"
+#include "../interface/Fonts.h"
 #include "../localisation/Formatting.h"
 #include "../localisation/LocalisationService.h"
 #include "../localisation/StringIds.h"
@@ -1420,6 +1421,12 @@ static constexpr const int16_t* kScrollPositions[kMaxModes] = {
         }
     }
 
+    // The signs are seven pixels high, which only lettering drawn for that size survives.
+    static bool usesSpriteFont()
+    {
+        return !LocalisationService_UseTrueTypeFont() || ModernFontIsActive();
+    }
+
     ImageId setup(PaintSession& session, u8string_view string, uint16_t scrollingMode, PaletteIndex colour)
     {
         u8string formattedString = FormatStringID(STR_BANNER_TEXT_FORMAT, string);
@@ -1427,7 +1434,7 @@ static constexpr const int16_t* kScrollPositions[kMaxModes] = {
         {
             formattedString = String::toUpper(formattedString);
         }
-        auto stringWidth = getStringWidth(formattedString, FontStyle::tiny);
+        auto stringWidth = getStringWidth(formattedString, FontStyle::tiny, false, usesSpriteFont());
         auto scroll = stringWidth > 0 ? (getGameState().currentTicks / 2) % stringWidth : 0;
 
         std::scoped_lock<std::mutex> lock(_mutex);
@@ -1453,13 +1460,13 @@ static constexpr const int16_t* kScrollPositions[kMaxModes] = {
         const int16_t* scrollingModePositions = kScrollPositions[scrollingMode];
 
         std::fill_n(scrollText->bitmap, 320 * 8, PaletteIndex::transparent);
-        if (LocalisationService_UseTrueTypeFont())
+        if (usesSpriteFont())
         {
-            setBitmapForTTF(scrollText->string, scroll, scrollText->bitmap, scrollingModePositions, colour);
+            setBitmapForSprite(scrollText->string, scroll, scrollText->bitmap, scrollingModePositions, colour);
         }
         else
         {
-            setBitmapForSprite(scrollText->string, scroll, scrollText->bitmap, scrollingModePositions, colour);
+            setBitmapForTTF(scrollText->string, scroll, scrollText->bitmap, scrollingModePositions, colour);
         }
 
         uint32_t imageId = SPR_SCROLLING_TEXT_START + scrollIndex;

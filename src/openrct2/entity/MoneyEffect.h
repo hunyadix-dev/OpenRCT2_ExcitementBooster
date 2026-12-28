@@ -37,6 +37,7 @@ namespace OpenRCT2
         static void createAt(money64 value, const CoordsXYZ& effectPos, bool guestPurchase);
         static void create(money64 value, const CoordsXYZ& loc);
         void setValue(money64 value);
+        static bool usesSpriteFont(); // the amounts keep the game's own lettering
         void update();
         std::pair<StringId, money64> getStringId() const;
         void serialise(DataSerialiser& stream);

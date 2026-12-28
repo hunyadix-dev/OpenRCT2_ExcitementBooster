@@ -122,12 +122,12 @@ TTFFontSetDescriptor TTFFontNotoNaskhArabic = { {
     { "NotoNaskhArabic-Regular.ttf", "Noto Naskh Arabic",  9, 1, -2,  9, HINTING_THRESHOLD_MEDIUM, nullptr },
 } };
 // Inter, a clean sans close to the research tree design deck's lettering: regular for small text, semibold for the main
-// text (in FontStyle order: small, medium, tiny).
+// text (in FontStyle order: small, medium, tiny), and a larger size for titles.
 TTFFontSetDescriptor TTFFontInter = { {
     { "Inter-Regular.otf",  "Inter:style=Regular", 10, 0, -1, 11, HINTING_THRESHOLD_LOW, nullptr },
     { "Inter-SemiBold.otf", "Inter SemiBold", 11, 0, -1, 12, HINTING_THRESHOLD_LOW, nullptr },
     { "Inter-Medium.otf",   "Inter Medium",    8, 0, -1,  9, HINTING_THRESHOLD_LOW, nullptr },
-} };
+}, { "Inter-SemiBold.otf", "Inter SemiBold", 14, 0, -1, 16, HINTING_THRESHOLD_LOW, nullptr } };
 // clang-format on
 #endif // DISABLE_TTF
 
@@ -174,6 +174,15 @@ static bool LoadCustomConfigFont(LocalisationService& localisationService)
     return fontInitialised;
 }
 #endif // DISABLE_TTF
+
+bool ModernFontIsActive()
+{
+#ifndef DISABLE_TTF
+    return gCurrentTTFFontSet == &TTFFontInter;
+#else
+    return false;
+#endif // DISABLE_TTF
+}
 
 void TryLoadFonts(LocalisationService& localisationService)
 {

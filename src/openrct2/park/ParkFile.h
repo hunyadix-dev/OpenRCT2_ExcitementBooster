@@ -68,11 +68,10 @@ namespace OpenRCT2
     // What this fork adds to a park has a version of its own, kept in a part of the header that OpenRCT2 leaves empty, so that
     // it never clashes with the versions above. It counts on from the time when both shared one number: files from then have
     // no fork version, but a target version of 62 or more on top of what OpenRCT2 had in version 61.
-    constexpr uint32_t kForkVersionCurrent = 65;
+    constexpr uint32_t kForkVersionCurrent = 67;
     constexpr uint32_t kForkVersionBase = 61;
     constexpr uint32_t kResearchTreeVersion = 62;
     constexpr uint32_t kResearchLayoutTreeVersion = 63;
-    constexpr uint32_t kMarketingRideTypesVersion = 65;
 
     class ParkFileExporter
     {

@@ -305,10 +305,16 @@ int32_t FontSpriteGetCodepointOffset(int32_t codepoint)
     return codepoint - 32;
 }
 
+// The game's own lettering has no large size.
+static FontStyle SpriteFontStyle(FontStyle fontStyle)
+{
+    return fontStyle == FontStyle::large ? FontStyle::medium : fontStyle;
+}
+
 int32_t FontSpriteGetCodepointWidth(FontStyle fontStyle, int32_t codepoint)
 {
     int32_t glyphIndex = FontSpriteGetCodepointOffset(codepoint);
-    auto baseFontIndex = EnumValue(fontStyle);
+    auto baseFontIndex = EnumValue(SpriteFontStyle(fontStyle));
 
     if (glyphIndex >= static_cast<int32_t>(std::size(_spriteFontCharacterWidths[baseFontIndex])))
     {
@@ -321,21 +327,20 @@ int32_t FontSpriteGetCodepointWidth(FontStyle fontStyle, int32_t codepoint)
 ImageId FontSpriteGetCodepointSprite(FontStyle fontStyle, int32_t codepoint)
 {
     auto codePointOffset = FontSpriteGetCodepointOffset(codepoint);
-    int32_t offset = EnumValue(fontStyle) * SPR_FONTS_GLYPH_COUNT;
+    int32_t offset = EnumValue(SpriteFontStyle(fontStyle)) * SPR_FONTS_GLYPH_COUNT;
 
     return ImageId(SPR_FONTS_BEGIN + offset + codePointOffset, OpenRCT2::Drawing::Colour::black);
 }
 
 int32_t FontGetLineHeight(FontStyle fontStyle)
 {
-    auto fontSize = EnumValue(fontStyle);
 #ifndef DISABLE_TTF
     if (LocalisationService_UseTrueTypeFont())
     {
-        return gCurrentTTFFontSet->size[fontSize].line_height;
+        return TTFGetFontFromSpriteBase(fontStyle)->line_height;
     }
 #endif // DISABLE_TTF
-    return kSpriteFontLineHeight[fontSize];
+    return kSpriteFontLineHeight[EnumValue(SpriteFontStyle(fontStyle))];
 }
 
 int32_t FontGetLineHeightSmall(FontStyle fontStyle)
@@ -374,7 +379,7 @@ bool FontSupportsStringTTF(const utf8* text, FontStyle fontStyle)
 {
 #ifndef DISABLE_TTF
     const utf8* src = text;
-    const TTF_Font* font = gCurrentTTFFontSet->size[EnumValue(fontStyle)].font;
+    const TTF_Font* font = TTFGetFontFromSpriteBase(fontStyle)->font;
     if (font == nullptr)
     {
         return false;

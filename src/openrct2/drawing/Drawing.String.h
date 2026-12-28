@@ -67,6 +67,6 @@ namespace OpenRCT2::Drawing
     TextColours ttfDrawString(
         RenderTarget& rt, u8string_view text, ColourWithFlags colour, const ScreenCoordsXY& coords, bool noFormatting,
         FontStyle fontStyle, TextDarkness darkness);
-    int32_t getStringWidth(std::string_view text, FontStyle fontStyle, bool noFormatting = false);
+    int32_t getStringWidth(std::string_view text, FontStyle fontStyle, bool noFormatting = false, bool forceSpriteFont = false);
 
 } // namespace OpenRCT2::Drawing

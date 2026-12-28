@@ -815,13 +815,13 @@ namespace OpenRCT2::Drawing
         return info.palette;
     }
 
-    int32_t getStringWidth(std::string_view text, FontStyle fontStyle, bool noFormatting)
+    int32_t getStringWidth(std::string_view text, FontStyle fontStyle, bool noFormatting, bool forceSpriteFont)
     {
         TextDrawInfo info{};
         info.fontStyle = fontStyle;
 
         info.textDrawFlags.set(TextDrawFlag::noDraw);
-        if (LocalisationService_UseTrueTypeFont())
+        if (!forceSpriteFont && LocalisationService_UseTrueTypeFont())
         {
             info.textDrawFlags.set(TextDrawFlag::ttf);
         }

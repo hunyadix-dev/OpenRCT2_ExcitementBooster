@@ -1099,13 +1099,49 @@ namespace OpenRCT2::Ui::Windows
 #pragma endregion
 
 #pragma region Awards page
+        // A white panel with two lists, and below them how they add up.
+        static constexpr int32_t kAwardsWidth = 296; // the longest name fits
+        static constexpr int32_t kAwardsHeadingHeight = 20;
+        static constexpr int32_t kAwardsRowHeight = 33;
+        static constexpr int32_t kAwardsEmptyHeight = 19;
+        static constexpr int32_t kAwardsGap = 5;
+        static constexpr int32_t kAwardsLineHeight = 13;
+        static constexpr int32_t kAwardsTotalHeight = 8 + 3 * kAwardsLineHeight + 5 + 24;
+        static constexpr int32_t kAwardsPictureSize = 28;
+        static constexpr PaletteIndex kAwardsPaper = static_cast<PaletteIndex>(255); // white
+        static constexpr PaletteIndex kAwardsBad = static_cast<PaletteIndex>(65);    // (179, 79, 79)
+
+        static constexpr int32_t awardsListHeight(size_t count)
+        {
+            return kAwardsHeadingHeight + (count == 0 ? kAwardsEmptyHeight : static_cast<int32_t>(count) * kAwardsRowHeight);
+        }
+
+        // Only what changes how many guests come: a stunt can go on for the income of its ride alone.
+        static std::vector<const MarketingOpportunityReward*> awardsStunts(const Park::ParkData& park)
+        {
+            std::vector<const MarketingOpportunityReward*> stunts;
+            for (const auto& reward : park.marketingOpportunities.rewards)
+            {
+                if (reward.guestDaysLeft > 0)
+                    stunts.push_back(&reward);
+            }
+            return stunts;
+        }
+
+        static int32_t awardsPanelHeight(const Park::ParkData& park)
+        {
+            return 4 + awardsListHeight(park.currentAwards.size()) + kAwardsGap + awardsListHeight(awardsStunts(park).size())
+                + kAwardsGap + kAwardsTotalHeight + 8;
+        }
+
         void onResizeAwards()
         {
-            // Room for four awards or opportunity rewards, and more when there are more.
-            const auto& park = getGameState().park;
-            const auto count = static_cast<int32_t>(park.currentAwards.size() + park.marketingOpportunities.rewards.size());
-            const ScreenSize size = { 230, 182 + std::max(count - 4, 0) * 32 };
-            WindowSetResize(*this, size, size);
+            const ScreenSize size = { kAwardsWidth,
+                                      widgets[WIDX_PAGE_BACKGROUND].top + 8 + awardsPanelHeight(getGameState().park) + 8
+                                          - getTitleBarDiffNormal() };
+            // It grows with every award: keep it above the bottom toolbar.
+            if (WindowSetResize(*this, size, size))
+                windowPos.y = std::max(std::min<int32_t>(windowPos.y, ContextGetHeight() - height - 32), 0);
         }
 
         void onUpdateAwards()
@@ -1123,52 +1159,147 @@ namespace OpenRCT2::Ui::Windows
             WindowAlignTabs(this, WIDX_TAB_1, WIDX_TAB_7);
         }
 
+        // A row: picture, name, how long it lasts with a bar, and what it does for the number of guests.
+        void drawAwardsRow(
+            RenderTarget& rt, const ScreenCoordsXY& pos, int32_t right, const u8string& name, const u8string& time,
+            int32_t timeLeft, int32_t timeTotal, bool isGood, StringId effect, bool isWaiting)
+        {
+            const auto palette = UiTheme::contentPalette();
+            const u8string ink = isWaiting ? "{GREY}" : "";
+            const int32_t left = pos.x + kAwardsPictureSize + 7, barWidth = right - 40 - left;
+            drawTextEllipsised(rt, { left, pos.y + 1 }, barWidth + 4, ink + name);
+            drawText(rt, { left, pos.y + 13 }, ink + time, { FontStyle::small });
+            drawText(
+                rt, { right, pos.y + 10 }, (isGood ? ink : u8string("{RED}")) + FormatStringID(effect),
+                { TextAlignment::right });
+            const auto bar = [&](int32_t width_, PaletteIndex fill) {
+                if (width_ > 0)
+                    Rectangle::fill(rt, { { left, pos.y + 26 }, { left + width_ - 1, pos.y + 28 } }, fill);
+            };
+            bar(barWidth, palette.hairline);
+            bar(barWidth * std::min(timeLeft, timeTotal) / timeTotal, isGood ? palette.accent : kAwardsBad);
+            Rectangle::fill(
+                rt, { { pos.x, pos.y + kAwardsRowHeight - 2 }, { right, pos.y + kAwardsRowHeight - 2 } }, palette.hairline);
+        }
+
         void onDrawAwards(RenderTarget& rt)
         {
             drawWidgets(rt);
             DrawTabImages(rt);
 
-            auto screenCoords = windowPos
-                + ScreenCoordsXY{ widgets[WIDX_PAGE_BACKGROUND].left + 4, widgets[WIDX_PAGE_BACKGROUND].top + 4 };
+            const UiTheme::ScopedExactFills exactFills;
+            const auto palette = UiTheme::contentPalette();
+            const auto& park = getGameState().park;
+            const auto& currentAwards = park.currentAwards;
+            const auto stunts = awardsStunts(park);
+            const auto ink = TextPaint{ ColourWithFlags{ Colour::black } };
+            const auto drawSoft = [&rt](
+                                      const ScreenCoordsXY& at, StringId text, const Formatter& ft = {},
+                                      TextAlignment alignment = TextAlignment::left) {
+                drawText(rt, at, "{GREY}" + FormatStringIDLegacy(text, ft.Data()), { FontStyle::small, alignment });
+            };
 
-            const auto& currentAwards = _parkData.currentAwards;
+            const auto panel = windowPos + ScreenCoordsXY{ 8, widgets[WIDX_PAGE_BACKGROUND].top + 8 };
+            const ScreenCoordsXY panelEnd{ windowPos.x + width - 9, panel.y + awardsPanelHeight(park) - 1 };
+            Rectangle::fill(rt, { panel, panelEnd }, palette.border);
+            Rectangle::fill(rt, { panel + ScreenCoordsXY{ 1, 1 }, panelEnd - ScreenCoordsXY{ 1, 1 } }, kAwardsPaper);
 
+            auto pos = panel + ScreenCoordsXY{ 9, 4 };
+            const int32_t right = panelEnd.x - 9;
+            const auto drawRule = [&] { Rectangle::fill(rt, { pos, { right, pos.y } }, palette.accentDeep); };
+            const auto drawHeading = [&](StringId text) {
+                drawText(rt, pos + ScreenCoordsXY{ 0, 3 }, text, ink);
+                pos.y += kAwardsHeadingHeight - 3;
+                drawRule();
+                pos.y += 3;
+            };
+
+            drawHeading(STR_AWARDS_HEADING);
+            int32_t awardsShare = 10000;
             for (const auto& award : currentAwards)
             {
-                GfxDrawSprite(rt, ImageId(AwardGetSprite(award.type)), screenCoords);
-                drawTextWrapped(rt, screenCoords + ScreenCoordsXY{ 34, 6 }, 180, AwardGetText(award.type));
-
-                screenCoords.y += 32;
-            }
-
-            // What marketing opportunities have earned brings guests just as awards do.
-            const auto& rewards = getGameState().park.marketingOpportunities.rewards;
-            for (const auto& reward : rewards)
-            {
-                const auto* definition = MarketingOpportunityFind(reward.key);
-                if (definition == nullptr)
-                    continue;
-                for (const auto id : definition->rides)
-                {
-                    if (const auto picture = SmoothArt::BuildPanelPicture(id, 28, UiTheme::contentPalette().canvas))
-                    {
-                        GfxDrawSprite(rt, *picture, screenCoords + ScreenCoordsXY{ 2, 2 });
-                        break;
-                    }
-                }
+                const bool isGood = AwardIsPositive(award.type);
+                awardsShare += isGood ? awardsShare / 4 : -awardsShare / 4;
+                GfxDrawSprite(rt, ImageId(AwardGetSprite(award.type)), pos - ScreenCoordsXY{ 2, 1 });
                 Formatter ft;
-                ft.Add<StringId>(STR_STRING);
-                ft.Add<const char*>(definition->title.data());
-                drawTextEllipsised(rt, screenCoords + ScreenCoordsXY{ 34, 5 }, 186, STR_OPPORTUNITIES_RIDE_NAME, ft);
-                ft = Formatter();
-                ft.Add<uint16_t>(reward.daysLeft);
-                drawText(rt, screenCoords + ScreenCoordsXY{ 34, 17 }, STR_OPPORTUNITIES_AWARD, ft, { FontStyle::small });
-
-                screenCoords.y += 32;
+                ft.Add<uint16_t>(award.time);
+                drawAwardsRow(
+                    rt, pos, right, FormatStringID(AwardGetText(award.type)),
+                    FormatStringIDLegacy(award.time > 1 ? STR_AWARDS_MONTHS_LEFT : STR_AWARDS_LAST_MONTH, ft.Data()),
+                    award.time, 5, isGood, isGood ? STR_AWARDS_MORE_GUESTS : STR_AWARDS_FEWER_GUESTS, false);
+                pos.y += kAwardsRowHeight;
+            }
+            if (currentAwards.empty())
+            {
+                drawSoft(pos + ScreenCoordsXY{ 0, 3 }, STR_NO_RECENT_AWARDS);
+                pos.y += kAwardsEmptyHeight;
             }
 
-            if (currentAwards.empty() && rewards.empty())
-                drawText(rt, screenCoords + ScreenCoordsXY{ 6, 6 }, STR_NO_RECENT_AWARDS);
+            pos.y += kAwardsGap;
+            const auto places = std::min(stunts.size(), kOpportunityMaxGuestRewards);
+            Formatter ft;
+            ft.Add<uint16_t>(static_cast<uint16_t>(places));
+            ft.Add<uint16_t>(static_cast<uint16_t>(kOpportunityMaxGuestRewards));
+            drawSoft({ right, pos.y + 4 }, STR_AWARDS_PLACES, ft, TextAlignment::right);
+            drawHeading(STR_OPPORTUNITIES_STUNTS);
+            int32_t stuntsShare = 10000;
+            for (size_t i = 0; i < stunts.size(); i++)
+            {
+                const auto& stunt = *stunts[i];
+                const bool isWaiting = i >= kOpportunityMaxGuestRewards;
+                if (!isWaiting)
+                    stuntsShare += stuntsShare / 4;
+                if (const auto* definition = MarketingOpportunityFind(stunt.key); definition != nullptr)
+                {
+                    auto rides = std::vector(definition->rides.begin(), definition->rides.end());
+                    if (!stunt.rideType.empty())
+                        rides.insert(rides.begin(), stunt.rideType);
+                    for (const auto id : rides)
+                    {
+                        if (const auto picture = SmoothArt::BuildPanelPicture(id, kAwardsPictureSize, kAwardsPaper))
+                        {
+                            GfxDrawSprite(rt, *picture, pos + ScreenCoordsXY{ 0, 1 });
+                            break;
+                        }
+                    }
+                    ft = Formatter();
+                    ft.Add<uint16_t>(stunt.guestDaysLeft);
+                    drawAwardsRow(
+                        rt, pos, right, u8string(definition->title),
+                        FormatStringIDLegacy(STR_OPPORTUNITIES_DAYS_LEFT, ft.Data()), stunt.guestDaysLeft,
+                        kOpportunityDaysGuests, true, isWaiting ? STR_AWARDS_WAITS : STR_AWARDS_MORE_GUESTS, isWaiting);
+                }
+                pos.y += kAwardsRowHeight;
+            }
+            if (stunts.empty())
+            {
+                drawSoft(pos + ScreenCoordsXY{ 0, 3 }, STR_OPPORTUNITIES_NONE_RUNNING);
+                pos.y += kAwardsEmptyHeight;
+            }
+
+            // The bonuses multiply, which the lines above the total show.
+            pos.y += kAwardsGap;
+            drawRule();
+            pos.y += 5;
+            const auto drawFactor = [&](StringId name, StringId format, int32_t value) {
+                Formatter valueFt;
+                valueFt.Add<int32_t>(value);
+                drawSoft(pos + ScreenCoordsXY{ 11, 0 }, name);
+                drawSoft({ right - 5, pos.y }, format, valueFt, TextAlignment::right);
+                pos.y += kAwardsLineHeight;
+            };
+            drawFactor(STR_AWARDS_PARK_RATING, STR_AWARDS_PERCENT, 100);
+            drawFactor(STR_AWARDS_HEADING, STR_AWARDS_TIMES, (awardsShare + 50) / 100);
+            drawFactor(STR_OPPORTUNITIES_STUNTS, STR_AWARDS_TIMES, (stuntsShare + 50) / 100);
+            pos.y += 4;
+            Rectangle::fill(rt, { pos, { right, pos.y + 23 } }, palette.stripe);
+            Rectangle::fill(rt, { pos, { pos.x + 2, pos.y + 23 } }, palette.accent);
+            ft = Formatter();
+            ft.Add<uint16_t>(static_cast<uint16_t>((static_cast<int64_t>(awardsShare) * stuntsShare / 10000 + 50) / 100));
+            drawText(rt, pos + ScreenCoordsXY{ 11, 6 }, STR_AWARDS_GUEST_RATE, ink);
+            drawText(
+                rt, { right - 5, pos.y + 6 }, STR_AWARDS_PERCENT, ft,
+                { ColourWithFlags{ Colour::black }, TextAlignment::right });
         }
 #pragma endregion
 

@@ -1205,26 +1205,68 @@ namespace OpenRCT2
             auto& state = gameState.park.marketingOpportunities;
             if (os.getMode() == OrcaStream::Mode::reading)
                 state = {}; // parks from before version 64 have no such chunk
-            const bool hasRideTypes = os.getHeader().forkVersion >= kMarketingRideTypesVersion;
-            os.readWriteChunk(ParkFileChunkType::marketingOpportunities, [&state, hasRideTypes](OrcaStream::ChunkStream& cs) {
-                cs.readWriteVector(state.open, [&cs, hasRideTypes](MarketingOpportunity& opportunity) {
+            const auto version = os.getHeader().forkVersion;
+            os.readWriteChunk(ParkFileChunkType::marketingOpportunities, [&state, version](OrcaStream::ChunkStream& cs) {
+                // Before version 66, a won opportunity could still be waiting for its reward.
+                std::vector<MarketingOpportunityReward> waiting;
+                // Before version 67, a reward had one length: what the guests have left tells how old it is.
+                const auto startIncome = [](MarketingOpportunityReward& reward) {
+                    reward.guestDaysLeft = std::min(reward.guestDaysLeft, kOpportunityDaysGuests);
+                    reward.incomeDaysLeft = kOpportunityDaysIncome - (kOpportunityDaysGuests - reward.guestDaysLeft);
+                };
+                cs.readWriteVector(state.open, [&cs, &waiting, &startIncome, version](MarketingOpportunity& opportunity) {
                     cs.readWrite(opportunity.key);
                     cs.readWriteVector(opportunity.amounts, [&cs](uint8_t& amount) { cs.readWrite(amount); });
                     cs.readWrite(opportunity.daysLeft);
-                    cs.readWrite(opportunity.fulfilled);
-                    cs.readWrite(opportunity.rideId);
-                    if (hasRideTypes)
-                        cs.readWrite(opportunity.rideType);
+                    if (version < 66)
+                    {
+                        bool isWon{};
+                        MarketingOpportunityReward reward{ opportunity.key, RideId::GetNull(), kOpportunityDaysGuests };
+                        startIncome(reward);
+                        cs.readWrite(isWon);
+                        cs.readWrite(reward.rideId);
+                        if (version == 65)
+                            cs.readWrite(reward.rideType);
+                        if (isWon)
+                        {
+                            waiting.push_back(std::move(reward));
+                            opportunity.key.clear(); // dropped when validated
+                        }
+                    }
+                    if (version >= 67)
+                    {
+                        cs.readWrite(opportunity.source);
+                        cs.readWrite(opportunity.month);
+                    }
                 });
-                cs.readWriteVector(state.rewards, [&cs, hasRideTypes](MarketingOpportunityReward& reward) {
+                cs.readWriteVector(state.rewards, [&cs, &startIncome, version](MarketingOpportunityReward& reward) {
                     cs.readWrite(reward.key);
                     cs.readWrite(reward.rideId);
-                    cs.readWrite(reward.daysLeft);
-                    cs.readWrite(reward.earned);
-                    if (hasRideTypes)
+                    cs.readWrite(reward.guestDaysLeft);
+                    if (version < 66)
+                    {
+                        money64 earned{};
+                        cs.readWrite(earned);
+                    }
+                    if (version >= 65)
                         cs.readWrite(reward.rideType);
+                    if (version >= 67)
+                    {
+                        cs.readWrite(reward.incomeDaysLeft);
+                        cs.readWrite(reward.source);
+                        cs.readWrite(reward.month);
+                        cs.readWrite(reward.priceBefore);
+                        cs.readWrite(reward.priceRaised);
+                    }
+                    else
+                    {
+                        startIncome(reward);
+                    }
                 });
+                state.rewards.insert(state.rewards.end(), waiting.begin(), waiting.end());
                 cs.readWriteVector(state.history, [&cs](std::string& key) { cs.readWrite(key); });
+                if (version >= 67)
+                    cs.readWrite(state.nextSource);
             });
             if (os.getMode() == OrcaStream::Mode::reading)
                 MarketingOpportunityValidate(state);

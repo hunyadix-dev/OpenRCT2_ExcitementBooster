@@ -12,6 +12,7 @@
     #include "../Diagnostic.h"
 
     #include <mutex>
+    #include <vector>
     #pragma clang diagnostic push
     #pragma clang diagnostic ignored "-Wdocumentation"
     #include <ft2build.h>
@@ -72,6 +73,17 @@ static bool TTFGetSize(TTF_Font* font, std::string_view text, int32_t* outWidth,
 static void TTFToggleHinting(bool);
 static TTFSurface* TTFRender(TTF_Font* font, std::string_view text);
 
+// The sizes the current set has.
+static std::vector<TTFFontDescriptor*> CurrentFontDescriptors()
+{
+    std::vector<TTFFontDescriptor*> result;
+    for (auto& size : gCurrentTTFFontSet->size)
+        result.push_back(&size);
+    if (gCurrentTTFFontSet->large.filename != nullptr)
+        result.push_back(&gCurrentTTFFontSet->large);
+    return result;
+}
+
 static void TTFToggleHinting(bool)
 {
     if (!LocalisationService_UseTrueTypeFont())
@@ -79,9 +91,8 @@ static void TTFToggleHinting(bool)
         return;
     }
 
-    for (int32_t i = 0; i < kFontStyleCount; i++)
+    for (auto* fontDesc : CurrentFontDescriptors())
     {
-        TTFFontDescriptor* fontDesc = &(gCurrentTTFFontSet->size[i]);
         bool use_hinting = Config::Get().fonts.enableHinting && fontDesc->hinting_threshold;
         TTF_SetFontHinting(fontDesc->font, use_hinting ? 1 : 0);
     }
@@ -105,9 +116,8 @@ bool TTFInitialise()
         return false;
     }
 
-    for (int32_t i = 0; i < kFontStyleCount; i++)
+    for (auto* fontDesc : CurrentFontDescriptors())
     {
-        TTFFontDescriptor* fontDesc = &(gCurrentTTFFontSet->size[i]);
 
         auto fontPath = Platform::GetFontPath(*fontDesc);
         if (fontPath.empty())
@@ -141,9 +151,8 @@ void TTFDispose()
     TTFSurfaceCacheDisposeAll();
     TTFGetWidthCacheDisposeAll();
 
-    for (int32_t i = 0; i < kFontStyleCount; i++)
+    for (auto* fontDesc : CurrentFontDescriptors())
     {
-        TTFFontDescriptor* fontDesc = &(gCurrentTTFFontSet->size[i]);
         if (fontDesc->font != nullptr)
         {
             TTFCloseFont(fontDesc->font);
@@ -330,6 +339,11 @@ uint32_t TTFGetWidthCacheGetOrAdd(TTF_Font* font, std::string_view text)
 TTFFontDescriptor* TTFGetFontFromSpriteBase(FontStyle fontStyle)
 {
     DrawingUniqueLock<std::mutex> lock(_mutex);
+    if (fontStyle == FontStyle::large)
+    {
+        auto& large = gCurrentTTFFontSet->large;
+        return large.font != nullptr ? &large : &gCurrentTTFFontSet->size[EnumValue(FontStyle::medium)];
+    }
     return &gCurrentTTFFontSet->size[EnumValue(fontStyle)];
 }
 
