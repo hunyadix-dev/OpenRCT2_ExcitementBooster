@@ -13,6 +13,7 @@
 #include "../core/Guard.hpp"
 #include "../core/Numerics.hpp"
 #include "../interface/ColourWithFlags.h"
+#include "../interface/Fonts.h"
 #include "../interface/Screenshot.h"
 #include "../interface/Window.h"
 #include "../scenes/intro/IntroScene.h"
@@ -581,7 +582,7 @@ void X8DrawingContext::DrawGlyph(RenderTarget& rt, const ImageId image, int32_t 
 }
 
 #ifndef DISABLE_TTF
-template<bool TUseHinting>
+template<bool TUseHinting, bool TSmooth = false>
 static void DrawTTFBitmapInternal(
     RenderTarget& rt, PaletteIndex colour, TTFSurface* surface, int32_t x, int32_t y, uint8_t hintingThreshold)
 {
@@ -626,7 +627,11 @@ static void DrawTTFBitmapInternal(
         {
             if (*src != 0)
             {
-                if constexpr (TUseHinting)
+                if constexpr (TSmooth)
+                {
+                    *dst = BlendColours(colour, *dst, *src);
+                }
+                else if constexpr (TUseHinting)
                 {
                     if (*src > 180)
                     {
@@ -671,7 +676,10 @@ void X8DrawingContext::DrawTTFBitmap(
         DrawTTFBitmapInternal<false>(rt, bgColor, surface, x + 1, y + 1, 0);
     }
 
-    if (hintingThreshold > 0)
+    // The thin strokes of the modern font often fall between two pixels, and need more than one shade to look sharp.
+    if (hintingThreshold > 0 && ModernFontIsActive())
+        DrawTTFBitmapInternal<true, true>(rt, fgColor, surface, x, y, hintingThreshold);
+    else if (hintingThreshold > 0)
         DrawTTFBitmapInternal<true>(rt, fgColor, surface, x, y, hintingThreshold);
     else
         DrawTTFBitmapInternal<false>(rt, fgColor, surface, x, y, 0);

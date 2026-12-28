@@ -22,5 +22,9 @@ namespace OpenRCT2::Drawing
 
 #ifndef DISABLE_TTF
     PaletteIndex BlendColours(PaletteIndex paletteIndex1, PaletteIndex paletteIndex2);
+
+    // For the edges of letters: the palette colour closest to `colour` covering `background` by coverage / 255, in steps of
+    // an eighth. Thin strokes are made a little stronger, and the hue is kept rather than the exact brightness.
+    PaletteIndex BlendColours(PaletteIndex colour, PaletteIndex background, uint8_t coverage);
 #endif
 } // namespace OpenRCT2::Drawing
