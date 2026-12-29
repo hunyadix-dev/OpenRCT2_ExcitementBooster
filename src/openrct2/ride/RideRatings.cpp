@@ -26,6 +26,8 @@
 #include "Ride.h"
 #include "RideData.h"
 #include "RideManager.hpp"
+#include "RidePricing.h"
+#include "RideStats.h"
 #include "Station.h"
 #include "TrackIteration.h"
 
@@ -93,6 +95,9 @@ namespace OpenRCT2
     // would be currently 80, this is the worst case of sub-steps and may break out earlier.
     static constexpr size_t MaxRideRatingUpdateSubSteps = 20;
 
+    // Set while a calculation must not reach plugins.
+    static bool _isQuietUpdate = false;
+
     static void ride_ratings_update_state(RideRating::UpdateState& state);
     static void ride_ratings_update_state_0(RideRating::UpdateState& state);
     static void ride_ratings_update_state_1(RideRating::UpdateState& state);
@@ -112,6 +117,8 @@ namespace OpenRCT2
 
     static void RideRatingsApplyAdjustments(const Ride& ride, RideRating::Tuple& ratings);
     static void RideRatingsApplyIntensityPenalty(RideRating::Tuple& ratings);
+    static std::array<int32_t, 3> RideRatingsGetAirTimeBonus(const Ride& ride);
+    static int32_t ride_ratings_get_scenery_score(const Ride& ride);
 
     static void RideRatingsApplyBonusLength(RideRating::Tuple& ratings, const Ride& ride, RatingsModifier modifier);
     static void RideRatingsApplyBonusSynchronisation(RideRating::Tuple& ratings, const Ride& ride, RatingsModifier modifier);
@@ -190,6 +197,33 @@ namespace OpenRCT2
                 ride_ratings_update_state(state);
             }
         }
+    }
+
+    void RideRating::EnsureBreakdown(Ride& ride)
+    {
+        if (ride.ratingsBreakdown != nullptr || !RideHasRatings(ride) || ride.flags.has(RideFlag::fixedRatings))
+            return;
+
+        // This is only for showing it, so the ride and plugins must not notice.
+        const auto status = ride.status;
+        const auto flags = ride.flags;
+        const auto ratings = ride.ratings;
+        const auto value = ride.value;
+        const auto upkeepCost = ride.upkeepCost;
+        const auto shelteredEighths = ride.shelteredEighths;
+        const auto unreliabilityFactor = ride.unreliabilityFactor;
+        if (ride.status == RideStatus::closed)
+            ride.status = RideStatus::testing;
+        _isQuietUpdate = true;
+        UpdateRide(ride);
+        _isQuietUpdate = false;
+        ride.status = status;
+        ride.flags = flags;
+        ride.ratings = ratings;
+        ride.value = value;
+        ride.upkeepCost = upkeepCost;
+        ride.shelteredEighths = shelteredEighths;
+        ride.unreliabilityFactor = unreliabilityFactor;
     }
 
     /**
@@ -874,6 +908,33 @@ namespace OpenRCT2
             state.AmountOfReversers++;
     }
 
+    // Notes what each step of the calculation changes.
+    struct BreakdownRecorder
+    {
+        RideRatingsBreakdown breakdown;
+        RideRating::Tuple last;
+
+        explicit BreakdownRecorder(const RideRating::Tuple& base)
+            : last(base)
+        {
+            breakdown.base = { base.excitement, base.intensity, base.nausea };
+        }
+
+        std::array<int32_t, 3> takeChange(const RideRating::Tuple& now)
+        {
+            const std::array<int32_t, 3> change = { now.excitement - last.excitement, now.intensity - last.intensity,
+                                                    now.nausea - last.nausea };
+            last = now;
+            return change;
+        }
+
+        void addStep(const RatingsModifier& modifier, const RideRating::Tuple& now)
+        {
+            if (modifier.type != RatingsModifierType::noModifier)
+                breakdown.steps.push_back({ modifier.type, modifier.threshold, takeChange(now) });
+        }
+    };
+
     static void RideRatingsCalculate(RideRating::UpdateState& state, Ride& ride)
     {
         const auto& rrd = ride.getRideTypeDescriptor().RatingsData;
@@ -902,6 +963,7 @@ namespace OpenRCT2
                                                                                : rrd.RideShelter;
 
         RideRating::Tuple ratings = rrd.BaseRatings;
+        BreakdownRecorder recorder(ratings);
         // Apply Modifiers
         for (const auto& modifier : rrd.Modifiers)
         {
@@ -1046,10 +1108,19 @@ namespace OpenRCT2
                         break;
                 }
             }
+            recorder.addStep(modifier, ratings);
         }
         // Universl ratings adjustments
         RideRatingsApplyIntensityPenalty(ratings);
+        recorder.breakdown.tooIntense = recorder.takeChange(ratings);
         RideRatingsApplyAdjustments(ride, ratings);
+        const auto adjusted = recorder.takeChange(ratings);
+        recorder.breakdown.airTime = RideRatingsGetAirTimeBonus(ride);
+        for (size_t i = 0; i < adjusted.size(); i++)
+            recorder.breakdown.vehicle[i] = adjusted[i] - recorder.breakdown.airTime[i];
+        recorder.breakdown.reversals = state.AmountOfReversers;
+        recorder.breakdown.coveredEighths = shelteredEighths.TrackShelteredEighths;
+        recorder.breakdown.sceneryItems = ride_ratings_get_scenery_score(ride) / 5;
         if (ride.ratings != ratings)
         {
             ride.ratings = ratings;
@@ -1074,7 +1145,7 @@ namespace OpenRCT2
         if (ride.flags.has(RideFlag::tested))
         {
             auto& hookEngine = GetContext()->GetScriptEngine().GetHookEngine();
-            if (hookEngine.HasSubscriptions(HookType::rideRatingsCalculate))
+            if (!_isQuietUpdate && hookEngine.HasSubscriptions(HookType::rideRatingsCalculate))
             {
                 auto ctx = GetContext()->GetScriptEngine().GetContext();
                 auto originalRatings = ride.ratings;
@@ -1100,27 +1171,16 @@ namespace OpenRCT2
             }
         }
 #endif
+        recorder.breakdown.plugin = recorder.takeChange(ride.ratings);
+        if (ride.ratingsBreakdown == nullptr || *ride.ratingsBreakdown != recorder.breakdown)
+        {
+            ride.ratingsBreakdown = std::make_shared<const RideRatingsBreakdown>(std::move(recorder.breakdown));
+            ride.windowInvalidateFlags.set(RideInvalidateFlag::ratings);
+        }
     }
 
     static void RideRatingsCalculateValue(Ride& ride)
     {
-        struct Row
-        {
-            int32_t months, multiplier, divisor, summand;
-        };
-        static constexpr auto kAgeTable = std::to_array<Row>({
-            { 5, 1, 1, 30 },      // +30
-            { 13, 1, 1, 10 },     // +10
-            { 40, 1, 1, 0 },      // 1x
-            { 64, 3, 4, 0 },      // 0.75x
-            { 88, 9, 16, 0 },     // 0.56x
-            { 104, 27, 64, 0 },   // 0.42x
-            { 120, 81, 256, 0 },  // 0.32x
-            { 128, 81, 512, 0 },  // 0.16x
-            { 200, 81, 1024, 0 }, // 0.08x
-            { 200, 9, 16, 0 },    // 0.56x "easter egg"
-        });
-
         if (!RideHasRatings(ride))
         {
             return;
@@ -1132,31 +1192,8 @@ namespace OpenRCT2
             + (((ride.ratings.intensity * ratingsMultipliers.intensity) * 32) >> 15)
             + (((ride.ratings.nausea * ratingsMultipliers.nausea) * 32) >> 15);
 
-        int32_t monthsOld = 0;
-        if (!getGameState().cheats.disableRideValueAging)
-        {
-            monthsOld = ride.getAge();
-        }
-
-        Row lastRow = kAgeTable[kAgeTable.size() - 1];
-
-        // Ride is older than oldest age in the table?
-        if (monthsOld >= lastRow.months)
-        {
-            value = (value * lastRow.multiplier) / lastRow.divisor + lastRow.summand;
-        }
-        else
-        {
-            // Find the first hit in the table that matches this ride's age
-            for (const Row& curr : kAgeTable)
-            {
-                if (monthsOld < curr.months)
-                {
-                    value = (value * curr.multiplier) / curr.divisor + curr.summand;
-                    break;
-                }
-            }
-        }
+        const auto& age = GetRideAgeFactor(ride);
+        value = (value * age.multiplier) / age.divisor + age.summand;
 
         // Other ride of same type penalty
         const auto& gameState = getGameState();
@@ -1292,24 +1329,29 @@ namespace OpenRCT2
             }
         }
 #else
-        if (ride.getRideTypeDescriptor().flags.has(RtdFlag::hasAirTime))
-        {
-            int32_t excitementModifier;
-            int32_t totalAirTime = ride.totalAirTime;
-            if (rideEntry->flags.has(RideEntryFlag::limitAirTimeBonus))
-            {
-                totalAirTime = std::max(0, totalAirTime - 96);
-                excitementModifier = -1 * (std::min<uint16_t>(totalAirTime, 200) / 8);
-            }
-            else
-            {
-                excitementModifier = std::min<uint16_t>(totalAirTime, 200) / 8;
-            }
-            int32_t nauseaModifier = totalAirTime / 16;
-
-            RideRatingsAdd(ratings, excitementModifier, 0, nauseaModifier);
-        }
+        const auto airTime = RideRatingsGetAirTimeBonus(ride);
+        RideRatingsAdd(ratings, airTime[0], airTime[1], airTime[2]);
 #endif
+    }
+
+    static std::array<int32_t, 3> RideRatingsGetAirTimeBonus(const Ride& ride)
+    {
+        const auto* rideEntry = GetRideEntryByIndex(ride.subtype);
+        if (rideEntry == nullptr || !ride.getRideTypeDescriptor().flags.has(RtdFlag::hasAirTime))
+            return {};
+
+        int32_t excitementModifier;
+        int32_t totalAirTime = ride.totalAirTime;
+        if (rideEntry->flags.has(RideEntryFlag::limitAirTimeBonus))
+        {
+            totalAirTime = std::max(0, totalAirTime - 96);
+            excitementModifier = -1 * (std::min<uint16_t>(totalAirTime, 200) / 8);
+        }
+        else
+        {
+            excitementModifier = std::min<uint16_t>(totalAirTime, 200) / 8;
+        }
+        return { excitementModifier, 0, totalAirTime / 16 };
     }
 
     /**

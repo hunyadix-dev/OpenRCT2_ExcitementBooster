@@ -43,6 +43,7 @@
 #include <openrct2/object/WallSceneryEntry.h>
 #include <openrct2/ride/Ride.h>
 #include <openrct2/ride/RideData.h>
+#include <openrct2/ride/RidePricing.h>
 #include <openrct2/ride/ShopItem.h>
 #include <openrct2/ui/WindowManager.h>
 #include <openrct2/world/Park.h>
@@ -1380,7 +1381,7 @@ namespace OpenRCT2::Ui::Windows
 
             if (_parkData.flags.has(ParkFlag::noMoney) || reward.incomeDaysLeft == 0)
                 return;
-            if (!Park::RidePricesUnlocked(_parkData))
+            if (RideIsFree(*ride))
             {
                 drawText(rt, { left, y + 9 }, STR_OPPORTUNITIES_ENTRANCE_FEE, small);
                 return;
@@ -1396,11 +1397,7 @@ namespace OpenRCT2::Ui::Windows
             };
             if (ride->value != kRideValueUndefined)
             {
-                // As guests decide it: up to twice the worth, or a quarter of that after paying to get in.
-                auto highest = MarketingOpportunityRideWorth(*ride);
-                if (Park::GetEntranceFee(_parkData) > 0)
-                    highest /= 4;
-                drawPrice(STR_OPPORTUNITIES_HIGHEST_PRICE, highest * 2);
+                drawPrice(STR_OPPORTUNITIES_HIGHEST_PRICE, RideGetHighestAcceptedPrice(*ride));
                 drawOpportunityRect(rt, left, y - 1, right - 1, y - 1, palette.hairline);
             }
             drawPrice(STR_OPPORTUNITIES_YOUR_PRICE, RideGetPrice(*ride));

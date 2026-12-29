@@ -15,6 +15,7 @@
 #include "../../ride/Ride.h"
 #include "../../ride/RideData.h"
 #include "../../ride/RideManager.hpp"
+#include "../../ride/RidePricing.h"
 #include "../../ride/ShopItem.h"
 #include "../../ui/WindowManager.h"
 #include "../../world/Map.h"
@@ -61,6 +62,11 @@ namespace OpenRCT2::GameActions
         {
             LOG_ERROR("Ride entry not found for ride subtype %u", ride->subtype);
             return Result(Status::invalidParameters, STR_ERR_INVALID_PARAMETER, STR_ERR_RIDE_OBJECT_ENTRY_NOT_FOUND);
+        }
+
+        if (_primaryPrice && RideHasAutomaticPrice(*ride))
+        {
+            return Result(Status::disallowed, STR_ERR_RIDE_PRICE_AUTOMATIC, kStringIdEmpty);
         }
 
         if (_price < kRideMinPrice || _price > kRideMaxPrice)

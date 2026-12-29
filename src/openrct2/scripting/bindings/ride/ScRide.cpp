@@ -16,6 +16,7 @@
     #include "../../../ride/Ride.h"
     #include "../../../ride/RideBreakdownMap.h"
     #include "../../../ride/RideData.h"
+    #include "../../../ride/RidePricing.h"
     #include "../object/ScObject.hpp"
     #include "ScRideStation.hpp"
 
@@ -465,6 +466,9 @@ namespace OpenRCT2::Scripting
             {
                 JSValue item = JS_GetPropertyInt64(ctx, value, static_cast<uint32_t>(i));
                 JS_UNPACK_MONEY64(money, ctx, item);
+                // The game sets the admission price of rides itself.
+                if (i == 0 && RideHasAutomaticPrice(*ride))
+                    continue;
                 ride->price[i] = std::clamp<money64>(money, kRideMinPrice, kRideMaxPrice);
             }
         }

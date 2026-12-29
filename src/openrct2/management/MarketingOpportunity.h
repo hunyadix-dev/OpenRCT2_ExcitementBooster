@@ -104,8 +104,8 @@ struct MarketingOpportunityReward
     std::string rideType{};             // which of the rides of the definition it was, also when the ride is gone
     uint8_t source{ kOpportunityUnknown };
     uint8_t month{ kOpportunityUnknown };
-    money64 priceBefore{}; // of a ticket, to go back to
-    money64 priceRaised{}; // zero when the price was left alone
+    money64 priceBefore{}; // no longer used: the game sets the price of rides
+    money64 priceRaised{}; // the same
 };
 
 struct MarketingOpportunityState
@@ -162,6 +162,8 @@ std::vector<bool> MarketingOpportunityBringsGuests(const MarketingOpportunitySta
 // The guest generation probability with the running rewards, each that counts as strong as a positive award.
 uint32_t MarketingOpportunityApplyGuestBoost(const OpenRCT2::Park::ParkData& park, uint32_t probability);
 
+// Whether guests find a ride worth more, and its tickets cost more.
+bool MarketingOpportunityRideIsRewarded(const OpenRCT2::Ride& ride);
 // What guests find a ride worth: its value, or more while it has a reward.
 money64 MarketingOpportunityRideWorth(const OpenRCT2::Ride& ride);
 

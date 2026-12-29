@@ -22,6 +22,7 @@
 #include "interface/Screenshot.h"
 #include "platform/Platform.h"
 #include "profiling/Profiling.h"
+#include "ride/RidePricing.h"
 #include "ride/Vehicle.h"
 #include "scenario/Scenario.h"
 #include "scenes/editor/EditorScene.h"
@@ -315,6 +316,7 @@ namespace OpenRCT2
         auto removeProvisionalIntent = Intent(INTENT_ACTION_REMOVE_PROVISIONAL_ELEMENTS);
         ContextBroadcastIntent(&removeProvisionalIntent);
 
+        RideUpdateAdmissionPrices(gameState);
         MapUpdatePathWideFlags();
         PeepUpdateAll();
         auto restoreProvisionalIntent = Intent(INTENT_ACTION_RESTORE_PROVISIONAL_ELEMENTS);

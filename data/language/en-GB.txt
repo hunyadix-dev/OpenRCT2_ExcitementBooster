@@ -4023,3 +4023,89 @@ STR_8077    :over
 STR_8078    :Count around the previous ride
 STR_8079    :Count around the next ride
 STR_8080    :The next opportunity is expected in {COMMA16} days.
+STR_8081    :Ride length
+STR_8082    :Length to the next station
+STR_8083    :Racing the ride next to it
+STR_8084    :Train length
+STR_8085    :Max. speed
+STR_8086    :Average speed
+STR_8087    :Ride time
+STR_8088    :Positive Gs
+STR_8089    :Negative Gs
+STR_8090    :Lateral Gs
+STR_8091    :Turns and special track
+STR_8092    :Drops
+STR_8093    :Highest drop
+STR_8094    :Covered track
+STR_8095    :Passing close to things
+STR_8096    :Scenery at the station
+STR_8097    :Rotations
+STR_8098    :Operating setting
+STR_8099    :Reversed trains
+STR_8100    :Race
+STR_8101    :Tower height
+STR_8102    :Maze size
+STR_8103    :No fixed route
+STR_8104    :Unlimited rides
+STR_8105    :Reversals
+STR_8106    :Holes
+STR_8107    :Number of cars
+STR_8108    :Downward launch
+STR_8109    :Inversions
+STR_8110    :Stations
+STR_8111    :Splashdown
+STR_8112    :Too intense
+STR_8113    :Too much sideways force
+STR_8114    :Type of car
+STR_8115    :Air time
+STR_8116    :Changed by a plugin
+STR_8117    :{COMMA2DP32}g
+STR_8118    :{COMMA2DP32}g or lower
+STR_8119    :{COMMA32} of {COMMA32} items
+STR_8120    :{LENGTH}
+STR_8121    :{VELOCITY}
+STR_8122    :{DURATION}
+STR_8123    :{COMMA32}
+STR_8124    :{COMMA32} cars
+STR_8125    :{COMMA32} car
+STR_8126    :not needed
+STR_8127    :{COMMA32} of 8 parts
+STR_8128    :less than {COMMA32}
+STR_8129    :needed
+STR_8130    :New ride: {COMMA32} months old
+STR_8131    :New ride: {COMMA32} month old
+STR_8132    :Age: {COMMA32} months
+STR_8133    :Another of this type is open
+STR_8134    :Marketing stunt
+STR_8135    :The price of a ride follows from its ratings
+STR_8136    :Ride base excitement
+STR_8137    :Ride base intensity
+STR_8138    :Ride base nausea
+STR_8139    :Ride base price
+STR_8140    :Excitement
+STR_8141    :Intensity
+STR_8142    :Nausea
+STR_8143    :Price
+STR_8144    :Excitement of this ride
+STR_8145    :Intensity of this ride
+STR_8146    :Nausea of this ride
+STR_8147    :Admission price
+STR_8148    :Measurement
+STR_8149    :Result
+STR_8150    :Needed
+STR_8151    :at most {STRING}
+STR_8152    :{COMMA32} of {COMMA32} requirements missed
+STR_8153    :All {COMMA32} requirements met
+STR_8154    :The only requirement is met
+STR_8155    :no deduction
+STR_8156    :Sort by this. Again to turn the order around.
+STR_8157    :* includes the difficulty multiplier of {COMMA2DP32}
+STR_8158    :Rating
+STR_8159    :Points
+STR_8160    :Max. per point
+STR_8161    :Per point
+STR_8162    :Rides are free here, because guests pay at the park entrance.
+STR_8163    :Guests volunteering for testing get all their rides for free. Tickets go on sale once they are done.
+STR_8164    :{COMMA2DP32}
+STR_8166    :Number of swings
+STR_8167    :Time limit

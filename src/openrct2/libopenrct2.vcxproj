@@ -493,7 +493,9 @@
     <ClInclude Include="ride\RideData.h" />
     <ClInclude Include="ride\RideEntry.h" />
     <ClInclude Include="ride\RideManager.h" />
+    <ClInclude Include="ride\RidePricing.h" />
     <ClInclude Include="ride\RideRatings.h" />
+    <ClInclude Include="ride\RideStats.h" />
     <ClInclude Include="ride\RideStringIds.h" />
     <ClInclude Include="ride\RideTypes.h" />
     <ClInclude Include="ride\rtd\coaster\AirPoweredVerticalCoaster.h" />
@@ -1209,7 +1211,9 @@
     <ClCompile Include="ride\RideConstruction.cpp" />
     <ClCompile Include="ride\RideData.cpp" />
     <ClCompile Include="ride\RideManager.cpp" />
+    <ClCompile Include="ride\RidePricing.cpp" />
     <ClCompile Include="ride\RideRatings.cpp" />
+    <ClCompile Include="ride\RideStats.cpp" />
     <ClCompile Include="ride\ShopItem.cpp" />
     <ClCompile Include="ride\Station.cpp" />
     <ClCompile Include="ride\Track.cpp" />

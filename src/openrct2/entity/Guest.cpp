@@ -45,6 +45,7 @@
 #include "../ride/Ride.h"
 #include "../ride/RideData.h"
 #include "../ride/RideManager.hpp"
+#include "../ride/RidePricing.h"
 #include "../ride/ShopItem.h"
 #include "../ride/Station.h"
 #include "../ride/Vehicle.h"
@@ -2107,6 +2108,7 @@ namespace OpenRCT2
                 }
 
                 money64 value = MarketingOpportunityRideWorth(ride);
+                money64 highestPrice = RideGetHighestAcceptedPrice(ride);
 
                 // If the value of the ride hasn't yet been calculated, peeps will be willing to pay any amount for the ride.
                 if (value != kRideValueUndefined && !GuestHasVoucherForFreeRide(*this, ride)
@@ -2114,11 +2116,14 @@ namespace OpenRCT2
                 {
                     // The amount peeps are willing to pay is decreased by 75% if they had to pay to enter the park.
                     if (peepFlags.has(PeepFlag::hasPaidForParkEntry))
+                    {
                         value /= 4;
+                        highestPrice /= 4;
+                    }
 
                     // Peeps won't pay more than twice the value of the ride.
                     ridePrice = RideGetPrice(ride);
-                    if ((ridePrice > (value * 2)) && !(gameState.cheats.ignorePrice))
+                    if (ridePrice > highestPrice && !(gameState.cheats.ignorePrice))
                     {
                         if (peepAtRide)
                         {
@@ -2594,10 +2599,10 @@ namespace OpenRCT2
             return false;
         }
 
-        auto value = MarketingOpportunityRideWorth(ride);
-        if (value != kRideValueUndefined)
+        const auto highestPrice = RideGetHighestAcceptedPrice(ride);
+        if (highestPrice != kMoney64Undefined)
         {
-            if (((value * 2) < ridePrice) && !(getGameState().cheats.ignorePrice))
+            if (highestPrice < ridePrice && !(getGameState().cheats.ignorePrice))
             {
                 guest.insertNewThought(PeepThoughtType::badValue, guest.currentRide);
                 PeepUpdateRideAtEntranceTryLeave(guest);

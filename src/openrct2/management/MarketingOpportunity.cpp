@@ -26,6 +26,7 @@
 #include "../profiling/Profiling.h"
 #include "../ride/Ride.h"
 #include "../ride/RideManager.hpp"
+#include "../ride/RidePricing.h"
 #include "../scenario/Scenario.h"
 #include "../ui/WindowManager.h"
 #include "../util/Util.h"
@@ -655,42 +656,19 @@ void MarketingOpportunityOffer(GameState_t& gameState, const OpportunityDefiniti
     InvalidateWindow();
 }
 
-// The tickets cost more while guests find the ride worth more, or the reward would only be for who thinks of it.
-static void RaiseTicketPrice(const Park::ParkData& park, MarketingOpportunityReward& reward, Ride& ride)
-{
-    if (!ride.isRide() || ride.price[0] <= 0 || !Park::RidePricesUnlocked(park))
-        return;
-    const auto raised = std::min<money64>((ride.price[0] * kOpportunityRideWorthPercent + 50) / 100, kRideMaxPrice);
-    if (raised <= ride.price[0])
-        return;
-    reward.priceBefore = ride.price[0];
-    reward.priceRaised = raised;
-    ride.price[0] = raised;
-    Ui::GetWindowManager()->InvalidateByNumber(WindowClass::ride, ride.id.ToUnderlying());
-}
-
-// Back to what it was. If the player has changed the price meanwhile, by as much as it went up, but not below that.
-static bool LowerTicketPrice(const MarketingOpportunityReward& reward)
-{
-    auto* ride = GetRide(reward.rideId);
-    if (ride == nullptr || reward.priceRaised == 0 || ride->price[0] <= reward.priceBefore)
-        return false;
-    ride->price[0] = ride->price[0] == reward.priceRaised
-        ? reward.priceBefore
-        : std::max(reward.priceBefore, ride->price[0] * 100 / kOpportunityRideWorthPercent);
-    Ui::GetWindowManager()->InvalidateByNumber(WindowClass::ride, ride->id.ToUnderlying());
-    return true;
-}
-
-static void NotifyEnded(const MarketingOpportunityReward& reward, bool isPriceLowered)
+static void NotifyEnded(const MarketingOpportunityReward& reward, bool hadIncome)
 {
     auto ft = TitleFormatter(reward.key);
-    if (const auto* ride = GetRide(reward.rideId); isPriceLowered && ride != nullptr)
+    if (auto* ride = GetRide(reward.rideId); hadIncome && ride != nullptr)
     {
-        ride->formatNameTo(ft);
-        ft.Add<money64>(ride->price[0]);
-        Notify(STR_NEWS_OPPORTUNITY_ENDED_PRICE, ft);
-        return;
+        RideUpdateAdmissionPrice(*ride);
+        if (const auto price = RideGetPrice(*ride); price > 0)
+        {
+            ride->formatNameTo(ft);
+            ft.Add<money64>(price);
+            Notify(STR_NEWS_OPPORTUNITY_ENDED_PRICE, ft);
+            return;
+        }
     }
     Notify(STR_NEWS_OPPORTUNITY_ENDED, ft);
 }
@@ -710,9 +688,6 @@ void MarketingOpportunityFulfil(GameState_t& gameState, size_t index, RideId rid
     if (auto* ride = GetRide(rideId); ride != nullptr)
     {
         ride->formatNameTo(ft);
-        if (hasMoney)
-            RaiseTicketPrice(gameState.park, reward, *ride);
-        ft.Add<money64>(ride->price[0]);
         const auto slot = RideSlot(ride->type, ride->subtype);
         if (const auto* definition = MarketingOpportunityFind(reward.key); definition != nullptr)
         {
@@ -723,8 +698,17 @@ void MarketingOpportunityFulfil(GameState_t& gameState, size_t index, RideId rid
             }
         }
     }
-    Notify(reward.priceRaised != 0 ? STR_NEWS_OPPORTUNITY_FULFILLED_PRICE : STR_NEWS_OPPORTUNITY_FULFILLED, ft);
     state.rewards.push_back(std::move(reward));
+
+    // The tickets cost more while guests find the ride worth more.
+    money64 price = 0;
+    if (auto* ride = GetRide(rideId); ride != nullptr && hasMoney)
+    {
+        RideUpdateAdmissionPrice(*ride);
+        price = RideGetPrice(*ride);
+        ft.Add<money64>(price);
+    }
+    Notify(price > 0 ? STR_NEWS_OPPORTUNITY_FULFILLED_PRICE : STR_NEWS_OPPORTUNITY_FULFILLED, ft);
     InvalidateWindow();
 }
 
@@ -747,7 +731,7 @@ void MarketingOpportunityDayUpdate(GameState_t& gameState)
             if (hadIncome)
                 reward.incomeDaysLeft--;
             if (reward.incomeDaysLeft == 0 && (hadIncome || reward.guestDaysLeft == 0))
-                NotifyEnded(reward, hadIncome && LowerTicketPrice(reward));
+                NotifyEnded(reward, hadIncome);
         }
         std::erase_if(
             state.rewards, [](const auto& reward) { return reward.guestDaysLeft == 0 && reward.incomeDaysLeft == 0; });
@@ -813,15 +797,19 @@ uint32_t MarketingOpportunityApplyGuestBoost(const Park::ParkData& park, uint32_
     return probability;
 }
 
-money64 MarketingOpportunityRideWorth(const Ride& ride)
+bool MarketingOpportunityRideIsRewarded(const Ride& ride)
 {
-    if (ride.value == kRideValueUndefined)
-        return ride.value;
     const auto& rewards = getGameState().park.marketingOpportunities.rewards;
-    const bool isRewarded = std::any_of(rewards.begin(), rewards.end(), [&ride](const auto& reward) {
+    return std::any_of(rewards.begin(), rewards.end(), [&ride](const auto& reward) {
         return reward.rideId == ride.id && reward.incomeDaysLeft > 0;
     });
-    return isRewarded ? ride.value * kOpportunityRideWorthPercent / 100 : ride.value;
+}
+
+money64 MarketingOpportunityRideWorth(const Ride& ride)
+{
+    if (ride.value == kRideValueUndefined || !MarketingOpportunityRideIsRewarded(ride))
+        return ride.value;
+    return ride.value * kOpportunityRideWorthPercent / 100;
 }
 
 void MarketingOpportunityRideDemolished(Park::ParkData& park, RideId rideId)

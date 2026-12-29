@@ -28,6 +28,7 @@
 #include <openrct2/park/ParkFile.h>
 #include <openrct2/ride/Ride.h>
 #include <openrct2/ride/RideManager.hpp>
+#include <openrct2/ride/RidePricing.h>
 #include <openrct2/world/Map.h>
 #include <openrct2/world/Park.h>
 #include <openrct2/world/Scenery.h>
@@ -257,29 +258,28 @@ TEST_F(MarketingOpportunityTests, the_ticket_price_goes_up_and_down_again)
     auto& park = getGameState().park;
     park.flags.unset(ParkFlag::noMoney);
     park.flags.set(ParkFlag::unlockAllPrices);
-    // Wins at a price, changes it to another meanwhile, and returns what the
-    // end makes of it.
-    const auto after = [&](money64 price, money64 raised, money64 changedTo) {
+    park.entranceFee = 0.00_GBP;
+    wheel().ratings = { RideRating::make(2, 00), RideRating::make(1, 00), RideRating::make(0, 50) };
+    RideUpdateAdmissionPrice(wheel());
+    const auto normal = wheel().price[0];
+    ASSERT_GT(normal, 0.00_GBP);
+
+    // Half as much again while the stunt runs, and back when it is over.
+    const auto win = [&] {
         state() = {};
-        wheel().price[0] = price;
         MarketingOpportunityOffer(getGameState(), *MarketingOpportunityFind("tea"));
         MarketingOpportunityFulfil(getGameState(), 0, wheel().id);
-        EXPECT_EQ(wheel().price[0], raised);
-        wheel().price[0] = changedTo;
-        state().rewards[0].incomeDaysLeft = 1;
-        MarketingOpportunityDayUpdate(getGameState());
-        return wheel().price[0];
     };
-    EXPECT_EQ(after(2.00_GBP, 3.00_GBP, 3.00_GBP), 2.00_GBP);
-    EXPECT_EQ(after(2.00_GBP, 3.00_GBP, 6.00_GBP), 4.00_GBP);     // raised further
-    EXPECT_EQ(after(2.00_GBP, 3.00_GBP, 2.50_GBP), 2.00_GBP);     // not below before
-    EXPECT_EQ(after(2.00_GBP, 3.00_GBP, 1.00_GBP), 1.00_GBP);     // lowered: kept
-    EXPECT_EQ(after(0.00_GBP, 0.00_GBP, 0.00_GBP), 0.00_GBP);     // stays free
-    EXPECT_EQ(after(18.00_GBP, 20.00_GBP, 20.00_GBP), 18.00_GBP); // the most
+    win();
+    EXPECT_EQ(wheel().price[0], normal + (normal + 1) / 2);
+    state().rewards[0].incomeDaysLeft = 1;
+    MarketingOpportunityDayUpdate(getGameState());
+    EXPECT_EQ(wheel().price[0], normal);
 
     // Where rides are free because the entrance is paid, there is no price.
     park.flags.unset(ParkFlag::unlockAllPrices, ParkFlag::freeEntry);
-    EXPECT_EQ(after(2.00_GBP, 2.00_GBP, 2.00_GBP), 2.00_GBP);
+    win();
+    EXPECT_EQ(wheel().price[0], 0.00_GBP);
 
     // Without money, only the guests are left.
     park.flags.set(ParkFlag::noMoney);
@@ -379,6 +379,8 @@ TEST_F(MarketingOpportunityTests, guests_find_the_ride_worth_more)
     auto& park = getGameState().park;
     park.flags.unset(ParkFlag::noMoney);
     park.flags.set(ParkFlag::unlockAllPrices);
+    // Without ratings, guests go by the worth alone.
+    wheel().ratings.setNull();
     wheel().value = 2.00_GBP;
     EXPECT_EQ(MarketingOpportunityRideWorth(wheel()), 2.00_GBP);
     state().rewards.push_back({ "tea", wheel().id, 10, 10, {} });

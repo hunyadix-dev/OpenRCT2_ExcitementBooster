@@ -20,6 +20,7 @@
 #include <openrct2/core/Path.hpp>
 #include <openrct2/core/String.hpp>
 #include <openrct2/platform/Platform.h>
+#include <openrct2/ride/RidePricing.h>
 #include <string>
 
 using namespace OpenRCT2;
@@ -69,6 +70,19 @@ protected:
 
 TEST_P(ReplayTests, RunReplay)
 {
+    // The recordings are from the official game, where players set the price of rides.
+    struct PlayerPrices
+    {
+        PlayerPrices()
+        {
+            gAutomaticRidePrices = false;
+        }
+        ~PlayerPrices()
+        {
+            gAutomaticRidePrices = true;
+        }
+    } playerPrices;
+
     gOpenRCT2Headless = true;
     gOpenRCT2NoGraphics = true;
 

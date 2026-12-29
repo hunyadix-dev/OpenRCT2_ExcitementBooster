@@ -297,6 +297,9 @@ namespace OpenRCT2
         FormatString(ss, fmt, argN...);
     }
 
+    // For amounts smaller than money64 can hold: hundredths of a pound, in the chosen currency.
+    std::string FormatMoneyHundredths(int64_t hundredths);
+
     template<typename... TArgs>
     std::string FormatStringID(StringId id, TArgs&&... argN)
     {

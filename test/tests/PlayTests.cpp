@@ -20,7 +20,6 @@
 #include <openrct2/actions/park/ParkMarketingAction.h>
 #include <openrct2/actions/park/ParkSetEntranceFeeAction.h>
 #include <openrct2/actions/park/ParkSetParameterAction.h>
-#include <openrct2/actions/ride/RideSetPriceAction.h>
 #include <openrct2/actions/ride/RideSetStatusAction.h>
 #include <openrct2/drawing/Drawing.h>
 #include <openrct2/drawing/Palette.h>
@@ -117,7 +116,6 @@ TEST_F(PlayTests, SecondGuestInQueueShouldNotRideIfNoFunds)
     // Open park for free but charging for rides
     execute<GameActions::ParkSetParameterAction>(GameActions::ParkParameter::open);
     execute<GameActions::ParkSetEntranceFeeAction>(0);
-    gameState.park.flags.set(ParkFlag::unlockAllPrices);
 
     // Find ferris wheel
     auto rideManager = RideManager(gameState);
@@ -128,7 +126,8 @@ TEST_F(PlayTests, SecondGuestInQueueShouldNotRideIfNoFunds)
 
     // Open it for free
     execute<GameActions::RideSetStatusAction>(ferrisWheel.id, RideStatus::open);
-    execute<GameActions::RideSetPriceAction>(ferrisWheel.id, 0, true);
+    // (The game sets the price of rides, and they are free without this.)
+    gameState.park.flags.unset(ParkFlag::unlockAllPrices, ParkFlag::freeEntry);
 
     // Ignore intensity to stimulate peeps to queue into ferris wheel
     gameState.cheats.ignoreRideIntensity = true;
@@ -149,8 +148,10 @@ TEST_F(PlayTests, SecondGuestInQueueShouldNotRideIfNoFunds)
     matched = updateUntil(1000, [&]() { return poorGuest->state == PeepState::queuing; });
     ASSERT_TRUE(matched);
 
-    // Raise the price of the ride to a value poor guest can't pay
-    execute<GameActions::RideSetPriceAction>(ferrisWheel.id, 10, true);
+    // Charge for the ride, which the poor guest can't pay
+    gameState.park.flags.set(ParkFlag::unlockAllPrices);
+    gameStateUpdateLogic();
+    ASSERT_GT(RideGetPrice(ferrisWheel), poorGuest->cashInPocket);
 
     // Verify that the poor guest goes back to walking without riding
     // since it doesn't have enough money to pay for it
@@ -177,7 +178,6 @@ TEST_F(PlayTests, CarRideWithOneCarOnlyAcceptsTwoGuests)
     // Open park for free but charging for rides
     execute<GameActions::ParkSetParameterAction>(GameActions::ParkParameter::open);
     execute<GameActions::ParkSetEntranceFeeAction>(0);
-    gameState.park.flags.set(ParkFlag::unlockAllPrices);
 
     // Find car ride
     auto rideManager = RideManager(gameState);
@@ -187,7 +187,8 @@ TEST_F(PlayTests, CarRideWithOneCarOnlyAcceptsTwoGuests)
 
     // Open it for free
     execute<GameActions::RideSetStatusAction>(carRide.id, RideStatus::open);
-    execute<GameActions::RideSetPriceAction>(carRide.id, 0, true);
+    // (The game sets the price of rides, and they are free without this.)
+    gameState.park.flags.unset(ParkFlag::unlockAllPrices, ParkFlag::freeEntry);
 
     // Ignore intensity to stimulate peeps to queue into the ride
     gameState.cheats.ignoreRideIntensity = true;

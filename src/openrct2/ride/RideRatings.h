@@ -73,6 +73,8 @@ namespace OpenRCT2
         void ResetUpdateStates();
         void UpdateRide(const Ride& ride);
         void UpdateAll();
+        // Works out ride.ratingsBreakdown if it is missing, as after loading, and changes nothing else.
+        void EnsureBreakdown(Ride& ride);
     } // namespace RideRating
 
     // Special Track Element Adjustment functions for RTDs

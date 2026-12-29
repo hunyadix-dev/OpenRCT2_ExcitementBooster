@@ -47,8 +47,10 @@
 #include <openrct2/drawing/Drawing.Sprite.h>
 #include <openrct2/drawing/Drawing.String.h>
 #include <openrct2/drawing/Drawing.h>
+#include <openrct2/drawing/Line.h>
 #include <openrct2/drawing/Rectangle.h>
 #include <openrct2/drawing/Text.h>
+#include <openrct2/drawing/UiTheme.h>
 #include <openrct2/entity/EntityList.h>
 #include <openrct2/entity/Staff.h>
 #include <openrct2/interface/Viewport.h>
@@ -64,6 +66,9 @@
 #include <openrct2/object/StationObject.h>
 #include <openrct2/ride/RideConstruction.h>
 #include <openrct2/ride/RideData.h>
+#include <openrct2/ride/RidePricing.h>
+#include <openrct2/ride/RideRatings.h>
+#include <openrct2/ride/RideStats.h>
 #include <openrct2/ride/ShopItem.h>
 #include <openrct2/ride/TrackData.h>
 #include <openrct2/ride/TrackDesign.h>
@@ -232,6 +237,13 @@ namespace OpenRCT2::Ui::Windows
         WIDX_RESET_SELECTION,
         WIDX_SAVE_DESIGN,
         WIDX_CANCEL_DESIGN,
+        WIDX_STATS_EXCITEMENT,
+        WIDX_STATS_INTENSITY,
+        WIDX_STATS_NAUSEA,
+        WIDX_STATS_PRICE,
+        WIDX_STATS_SORT_NAME,
+        WIDX_STATS_SORT_NEED,
+        WIDX_STATS_SORT_AMOUNT,
 
         WIDX_GRAPH = 14,
         WIDX_GRAPH_VELOCITY,
@@ -253,6 +265,45 @@ namespace OpenRCT2::Ui::Windows
         WIDX_SHOW_GUESTS_THOUGHTS = 14,
         WIDX_SHOW_GUESTS_ON_RIDE,
         WIDX_SHOW_GUESTS_QUEUING
+    };
+
+    // Stats page: the three ratings, then one of four stats at a time on a white panel. Heights count from the page's top.
+    static constexpr int32_t kStatsWidth = 460;
+    static constexpr int32_t kStatsButtonTop = 49;
+    static constexpr int32_t kStatsButtonHeight = 14;
+    static constexpr int32_t kStatsPanelTop = 69;
+    static constexpr int32_t kStatsPanelLeft = 7;
+    static constexpr int32_t kStatsLeft = 16;
+    static constexpr int32_t kStatsResultLeft = 158;
+    static constexpr int32_t kStatsNeedLeft = 238;
+    static constexpr int32_t kStatsBarLeft = 324;
+    static constexpr int32_t kStatsBarWidth = 76;
+    static constexpr int32_t kStatsRight = kStatsWidth - 16;
+    static constexpr int32_t kStatsRowHeight = 17;
+    static constexpr int32_t kStatsTotalHeight = 24;
+    static constexpr int32_t kStatsPanelMargin = 7;
+    static constexpr int32_t kStatsSaveModeHeight = 234;
+
+    // Price page of a ride: the locked price, how it is worked out, and the income.
+    static constexpr int32_t kPriceNoteTop = 23;
+    static constexpr int32_t kPricePanelTop = 26;
+    static constexpr int32_t kPriceFootnoteHeight = 14;
+    static constexpr int32_t kPricePointsRight = 112;
+    static constexpr int32_t kPriceMaxRight = 192;
+    static constexpr int32_t kPricePerPointRight = 252;
+    static constexpr int32_t kPriceRight = 300;
+    static constexpr int32_t kPriceOldHeight = 194;
+
+    static constexpr PaletteIndex kStatsPaper = static_cast<PaletteIndex>(255);   // white
+    static constexpr PaletteIndex kStatsBad = static_cast<PaletteIndex>(65);      // (179, 79, 79)
+    static constexpr PaletteIndex kStatsGood = static_cast<PaletteIndex>(75);     // (87, 127, 51)
+    static constexpr PaletteIndex kStatsPossible = static_cast<PaletteIndex>(44); // (231, 219, 163)
+
+    enum class StatsOrder : uint8_t
+    {
+        name,
+        need,
+        amount,
     };
 
     // clang-format off
@@ -407,7 +458,14 @@ namespace OpenRCT2::Ui::Windows
         makeWidget({  4, 127}, {154, 14}, WidgetType::button,  WindowColour::secondary, STR_SELECT_NEARBY_SCENERY                       ),
         makeWidget({158, 127}, {154, 14}, WidgetType::button,  WindowColour::secondary, STR_RESET_SELECTION                             ),
         makeWidget({  4, 177}, {154, 14}, WidgetType::button,  WindowColour::secondary, STR_DESIGN_SAVE                                 ),
-        makeWidget({158, 177}, {154, 14}, WidgetType::button,  WindowColour::secondary, STR_DESIGN_CANCEL                               )
+        makeWidget({158, 177}, {154, 14}, WidgetType::button,  WindowColour::secondary, STR_DESIGN_CANCEL                               ),
+        makeWidget({  0,   0}, {  1,  1}, WidgetType::custom,  WindowColour::secondary                                                  ),
+        makeWidget({  0,   0}, {  1,  1}, WidgetType::custom,  WindowColour::secondary                                                  ),
+        makeWidget({  0,   0}, {  1,  1}, WidgetType::custom,  WindowColour::secondary                                                  ),
+        makeWidget({  0,   0}, {  1,  1}, WidgetType::custom,  WindowColour::secondary                                                  ),
+        makeWidget({  0,   0}, {  1,  1}, WidgetType::custom,  WindowColour::secondary, kStringIdEmpty, STR_RIDE_STATS_SORT_TIP         ),
+        makeWidget({  0,   0}, {  1,  1}, WidgetType::custom,  WindowColour::secondary, kStringIdEmpty, STR_RIDE_STATS_SORT_TIP         ),
+        makeWidget({  0,   0}, {  1,  1}, WidgetType::custom,  WindowColour::secondary, kStringIdEmpty, STR_RIDE_STATS_SORT_TIP         )
     );
 
     // 0x009AE710
@@ -682,6 +740,14 @@ namespace OpenRCT2::Ui::Windows
         u8string _spinnerCaption3{};
         // Maximum waiting time
         u8string _spinnerCaption4{};
+
+        RideStats _stats;
+        bool _hasTriedBreakdown = false;
+        ScreenSize _sizeBeforeStats{};
+        // Kept from one ride to the next.
+        static inline size_t _shownStat = 0;
+        static inline StatsOrder _statsOrder = StatsOrder::amount;
+        static inline bool _isStatsOrderReversed = false;
 
         uint8_t getNumVisibleCars()
         {
@@ -1213,6 +1279,16 @@ namespace OpenRCT2::Ui::Windows
             // Skip setting page if we're already on this page, unless we're initialising the window
             if (page == newPage && !widgets.empty())
                 return;
+
+            // The stats page is wider, but only as long as it is shown.
+            if (page == WINDOW_RIDE_PAGE_MEASUREMENTS && newPage != page && _sizeBeforeStats.width != 0)
+            {
+                invalidate();
+                width = _sizeBeforeStats.width;
+                height = _sizeBeforeStats.height;
+            }
+            _sizeBeforeStats = newPage == WINDOW_RIDE_PAGE_MEASUREMENTS ? ScreenSize{ width, height } : ScreenSize{};
+            _hasTriedBreakdown = false;
 
             page = newPage;
             currentFrame = 0;
@@ -5799,12 +5875,37 @@ namespace OpenRCT2::Ui::Windows
                 case WIDX_CANCEL_DESIGN:
                     MeasurementsDesignCancel();
                     break;
+                case WIDX_STATS_EXCITEMENT:
+                case WIDX_STATS_INTENSITY:
+                case WIDX_STATS_NAUSEA:
+                case WIDX_STATS_PRICE:
+                    _shownStat = widgetIndex - WIDX_STATS_EXCITEMENT;
+                    invalidate();
+                    break;
+                case WIDX_STATS_SORT_NAME:
+                case WIDX_STATS_SORT_NEED:
+                case WIDX_STATS_SORT_AMOUNT:
+                {
+                    const auto order = static_cast<StatsOrder>(widgetIndex - WIDX_STATS_SORT_NAME);
+                    _isStatsOrderReversed = order == _statsOrder && !_isStatsOrderReversed;
+                    _statsOrder = order;
+                    invalidate();
+                    break;
+                }
             }
+        }
+
+        bool IsSavingTrackDesign() const
+        {
+            return gTrackDesignSaveMode && gTrackDesignSaveRideIndex == rideId;
         }
 
         void MeasurementsResize()
         {
-            WindowSetResize(*this, { kMinimumWindowWidth, 234 }, { kMinimumWindowWidth, 234 });
+            ScreenSize size{ kStatsWidth, StatsHeight() };
+            if (IsSavingTrackDesign())
+                size = { kMinimumWindowWidth, kStatsSaveModeHeight };
+            WindowSetResize(*this, size, size);
         }
 
         void MeasurementsOnMouseDown(WidgetIndex widgetIndex)
@@ -5922,7 +6023,7 @@ namespace OpenRCT2::Ui::Windows
             if (ride == nullptr)
                 return;
 
-            const bool inSaveMode = gTrackDesignSaveMode && gTrackDesignSaveRideIndex == rideId;
+            const bool inSaveMode = IsSavingTrackDesign();
             widgets[WIDX_SELECT_NEARBY_SCENERY].setVisible(inSaveMode);
             widgets[WIDX_RESET_SELECTION].setVisible(inSaveMode);
             widgets[WIDX_SAVE_DESIGN].setVisible(inSaveMode);
@@ -5939,7 +6040,423 @@ namespace OpenRCT2::Ui::Windows
                     widgets[WIDX_SAVE_TRACK_DESIGN].tooltip = STR_SAVE_TRACK_DESIGN_NOT_POSSIBLE;
             }
 
+            if (!_hasTriedBreakdown)
+            {
+                RideRating::EnsureBreakdown(*ride);
+                _hasTriedBreakdown = true;
+            }
+            _stats = GetRideStats(*ride);
+            MeasurementsResize();
+            PlaceStatsWidgets(!inSaveMode);
+
             WindowAlignTabs(this, WIDX_TAB_1, WIDX_TAB_10);
+        }
+
+        // Lines that count together, and so stay together when sorted.
+        struct StatsGroup
+        {
+            size_t first;
+            size_t count;
+        };
+
+        bool isStatShown(size_t stat) const
+        {
+            const auto* ride = GetRide(rideId);
+            return stat != kRideStatPrice || (ride != nullptr && !RideIsFree(*ride));
+        }
+
+        size_t shownStat() const
+        {
+            return isStatShown(_shownStat) ? _shownStat : 0;
+        }
+
+        std::vector<const RideStatsLine*> shownChanges() const
+        {
+            std::vector<const RideStatsLine*> changes;
+            for (const auto& change : _stats.changes)
+            {
+                if (change.amounts[shownStat()] != 0)
+                    changes.push_back(&change);
+            }
+            return changes;
+        }
+
+        int32_t StatsHeight() const
+        {
+            size_t rows = _stats.lines.size();
+            int32_t total = 0;
+            if (_stats.hasRatings)
+            {
+                rows += shownChanges().size() + (_stats.needs > 0 ? 1 : 0);
+                total = 6 + kStatsTotalHeight;
+            }
+            const int32_t top = widgets[WIDX_PAGE_BACKGROUND].top;
+            if (rows == 0)
+                return top + (_stats.hasRatings ? kStatsPanelTop : kStatsButtonTop);
+            const auto heading = kStatsRowHeight + 2;
+            return top + statsPanelTop() + 2 + heading + static_cast<int32_t>(rows) * kStatsRowHeight + total + 5
+                + kStatsPanelMargin;
+        }
+
+        // Without ratings there is nothing to choose between, only what the ride will need.
+        int32_t statsPanelTop() const
+        {
+            return _stats.hasRatings ? kStatsPanelTop : kStatsButtonTop - 14;
+        }
+
+        void PlaceStatsWidgets(bool isShown)
+        {
+            const int32_t top = widgets[WIDX_PAGE_BACKGROUND].top;
+            const auto place = [this](WidgetIndex index, bool visible, int32_t left, int32_t y, int32_t w, int32_t h) {
+                auto& widget = widgets[index];
+                widget.type = visible ? WidgetType::custom : WidgetType::empty;
+                widget.left = left;
+                widget.right = left + w - 1;
+                widget.top = y;
+                widget.bottom = y + h - 1;
+            };
+
+            int32_t left = kStatsPanelLeft;
+            for (size_t i = 0; i < kRideStatCount; i++)
+            {
+                const int32_t buttonWidth = getStringWidth(FormatStringID(kStatNames[i]), FontStyle::small) + 22;
+                place(
+                    WIDX_STATS_EXCITEMENT + static_cast<int32_t>(i), isShown && _stats.hasRatings && isStatShown(i), left,
+                    top + kStatsButtonTop, buttonWidth, kStatsButtonHeight);
+                left += buttonWidth + 4;
+            }
+            const int32_t y = top + statsPanelTop() + 1;
+            const bool canSort = isShown && _stats.hasRatings;
+            place(WIDX_STATS_SORT_NAME, canSort, kStatsLeft, y, kStatsResultLeft - kStatsLeft - 8, kStatsRowHeight);
+            place(WIDX_STATS_SORT_NEED, canSort, kStatsNeedLeft, y, kStatsBarLeft - kStatsNeedLeft - 8, kStatsRowHeight);
+            place(WIDX_STATS_SORT_AMOUNT, canSort, kStatsBarLeft, y, kStatsRight - kStatsBarLeft, kStatsRowHeight);
+
+            auto& save = widgets[WIDX_SAVE_TRACK_DESIGN];
+            const int32_t saveSize = save.right - save.left;
+            save.right = kStatsWidth - 10;
+            save.left = save.right - saveSize;
+            save.top = top + 6;
+            save.bottom = save.top + saveSize;
+        }
+
+        static constexpr std::array<StringId, kRideStatCount> kStatNames = {
+            STR_RIDE_STATS_EXCITEMENT,
+            STR_RIDE_STATS_INTENSITY,
+            STR_RIDE_STATS_NAUSEA,
+            STR_RIDE_STATS_PRICE,
+        };
+        static constexpr std::array<StringId, kRideStatCount> kStatBases = {
+            STR_RIDE_STATS_BASE_EXCITEMENT,
+            STR_RIDE_STATS_BASE_INTENSITY,
+            STR_RIDE_STATS_BASE_NAUSEA,
+            STR_RIDE_STATS_BASE_PRICE,
+        };
+        static constexpr std::array<StringId, kRideStatCount> kStatTotals = {
+            STR_RIDE_STATS_TOTAL_EXCITEMENT,
+            STR_RIDE_STATS_TOTAL_INTENSITY,
+            STR_RIDE_STATS_TOTAL_NAUSEA,
+            STR_RIDE_STATS_TOTAL_PRICE,
+        };
+
+        static u8string statsLabel(const RideStatsLine& line, size_t stat)
+        {
+            return FormatStringID(line.isBase ? kStatBases[stat] : line.label, line.months);
+        }
+
+        static u8string statsAmount(int32_t amount, size_t stat, bool withPlus)
+        {
+            const char* plus = withPlus && amount > 0 ? "+" : "";
+            return plus
+                + (stat == kRideStatPrice ? FormatMoneyHundredths(amount) : FormatStringID(STR_RIDE_STATS_POINTS, amount));
+        }
+
+        std::vector<StatsGroup> sortStats(size_t stat) const
+        {
+            std::vector<StatsGroup> groups;
+            for (size_t i = 0; i < _stats.lines.size(); i++)
+            {
+                if (_stats.lines[i].belongsToPrevious && !groups.empty())
+                    groups.back().count++;
+                else
+                    groups.push_back({ i, 1 });
+            }
+            if (!_stats.hasRatings)
+                return groups;
+
+            const auto amount = [&](const StatsGroup& group) { return _stats.lines[group.first].amounts[stat]; };
+            // Missed ones first, and lines without any need last.
+            const auto need = [&](const StatsGroup& group) {
+                int32_t rank = 3;
+                for (size_t i = 0; i < group.count; i++)
+                {
+                    switch (_stats.lines[group.first + i].need)
+                    {
+                        case RideNeed::missed:
+                            rank = std::min(rank, 0);
+                            break;
+                        case RideNeed::met:
+                        case RideNeed::unknown:
+                            rank = std::min(rank, 1);
+                            break;
+                        case RideNeed::notNeeded:
+                            rank = std::min(rank, 2);
+                            break;
+                        case RideNeed::none:
+                            break;
+                    }
+                }
+                return rank;
+            };
+            std::stable_sort(groups.begin(), groups.end(), [&](const StatsGroup& a, const StatsGroup& b) {
+                switch (_statsOrder)
+                {
+                    case StatsOrder::name:
+                        return String::logicalCmp(
+                                   statsLabel(_stats.lines[a.first], stat).c_str(),
+                                   statsLabel(_stats.lines[b.first], stat).c_str())
+                            < 0;
+                    case StatsOrder::need:
+                        if (need(a) != need(b))
+                            return need(a) < need(b);
+                        break;
+                    case StatsOrder::amount:
+                        break;
+                }
+                return amount(a) > amount(b);
+            });
+            if (_isStatsOrderReversed)
+                std::reverse(groups.begin(), groups.end());
+            return groups;
+        }
+
+        static void fillStats(RenderTarget& rt, int32_t left, int32_t top, int32_t right, int32_t bottom, PaletteIndex colour)
+        {
+            Rectangle::fill(rt, { { left, top }, { right, bottom } }, colour);
+        }
+
+        static TextPaint statsText(TextAlignment alignment = TextAlignment::left)
+        {
+            return { ColourWithFlags{ Drawing::Colour::black }, FontStyle::small, alignment };
+        }
+
+        static u8string statsSoft(const u8string& text)
+        {
+            return "{GREY}" + text;
+        }
+
+        static u8string statsBad(const u8string& text)
+        {
+            return "{RED}" + text;
+        }
+
+        static void drawStatsMark(RenderTarget& rt, int32_t left, int32_t top, bool isMet)
+        {
+            const auto line = [&](int32_t x1, int32_t y1, int32_t x2, int32_t y2, PaletteIndex colour) {
+                for (int32_t i = 0; i < 2; i++)
+                    GfxDrawLine(rt, { { left + x1 + i, top + y1 }, { left + x2 + i, top + y2 } }, colour);
+            };
+            if (isMet)
+            {
+                line(0, 4, 2, 6, kStatsGood);
+                line(2, 6, 7, 1, kStatsGood);
+            }
+            else
+            {
+                line(0, 0, 6, 6, kStatsBad);
+                line(0, 6, 6, 0, kStatsBad);
+            }
+        }
+
+        // A white panel with the thin frame of the story panels.
+        void drawStatsPanel(RenderTarget& rt, int32_t left, int32_t top, int32_t right, int32_t bottom) const
+        {
+            const auto palette = UiTheme::contentPalette();
+            fillStats(rt, windowPos.x + left, top, windowPos.x + right, bottom, palette.border);
+            fillStats(rt, windowPos.x + left + 1, top + 1, windowPos.x + right - 1, bottom - 1, kStatsPaper);
+        }
+
+        void drawStatsTotal(
+            RenderTarget& rt, int32_t left, int32_t right, int32_t top, StringId label, const u8string& amount) const
+        {
+            const auto palette = UiTheme::contentPalette();
+            fillStats(rt, left, top, right + 4, top + kStatsTotalHeight - 1, palette.stripe);
+            fillStats(rt, left, top, left + 2, top + kStatsTotalHeight - 1, palette.accent);
+            const auto ink = ColourWithFlags{ Drawing::Colour::black };
+            drawText(rt, { left + 10, top + 7 }, FormatStringID(label), { ink });
+            drawText(rt, { right, top + 7 }, amount, { ink, TextAlignment::right });
+        }
+
+        void drawStatsHeading(
+            RenderTarget& rt, int32_t left, int32_t right, int32_t top, const u8string& text, bool isSorted,
+            bool isRightAligned) const
+        {
+            const int32_t arrow = isSorted ? 11 : 0;
+            const auto shown = isSorted ? text : statsSoft(text);
+            const int32_t textRight = isRightAligned ? right - arrow : left + getStringWidth(text, FontStyle::small);
+            drawText(
+                rt, { isRightAligned ? textRight : left, top + 3 }, shown,
+                statsText(isRightAligned ? TextAlignment::right : TextAlignment::left));
+            if (!isSorted)
+                return;
+            const auto colour = UiTheme::contentPalette().accentDeep;
+            for (int32_t i = 0; i < 4; i++)
+            {
+                const int32_t y = top + 6 + (_isStatsOrderReversed ? 3 - i : i);
+                fillStats(rt, textRight + 4 + i, y, textRight + 10 - i, y, colour);
+            }
+        }
+
+        void drawStatsBar(RenderTarget& rt, int32_t top, int32_t amount, int32_t most, int32_t scale) const
+        {
+            const int32_t left = windowPos.x + kStatsBarLeft;
+            const auto widthOf = [scale](int32_t value) {
+                const int32_t barWidth = scale == 0 ? 0 : std::abs(value) * kStatsBarWidth / scale;
+                return std::clamp(barWidth, value == 0 ? 0 : 1, kStatsBarWidth);
+            };
+            if (most > amount)
+                fillStats(rt, left, top + 5, left + widthOf(most) - 1, top + 10, kStatsPossible);
+            if (amount != 0)
+                fillStats(
+                    rt, left, top + 5, left + widthOf(amount) - 1, top + 10,
+                    amount < 0 ? kStatsBad : UiTheme::contentPalette().accent);
+        }
+
+        void drawStats(RenderTarget& rt)
+        {
+            const UiTheme::ScopedExactFills exactFills;
+            const auto palette = UiTheme::contentPalette();
+            const int32_t pageTop = windowPos.y + widgets[WIDX_PAGE_BACKGROUND].top;
+            const int32_t left = windowPos.x + kStatsLeft, right = windowPos.x + kStatsRight;
+            const size_t stat = shownStat();
+
+            if (_stats.hasRatings)
+            {
+                fillStats(
+                    rt, windowPos.x + kStatsPanelLeft, pageTop + 43, windowPos.x + kStatsWidth - 8, pageTop + 43,
+                    palette.hairline);
+                for (size_t i = 0; i < kRideStatCount; i++)
+                {
+                    const auto& button = widgets[WIDX_STATS_EXCITEMENT + i];
+                    if (button.type == WidgetType::empty)
+                        continue;
+                    const bool isOn = i == stat;
+                    const auto topLeft = windowPos + ScreenCoordsXY{ button.left, button.top };
+                    const auto bottomRight = windowPos + ScreenCoordsXY{ button.right, button.bottom };
+                    fillStats(
+                        rt, topLeft.x, topLeft.y, bottomRight.x, bottomRight.y, isOn ? palette.accentDeep : palette.hairline);
+                    fillStats(
+                        rt, topLeft.x + 1, topLeft.y + 1, bottomRight.x - 1, bottomRight.y - 1,
+                        isOn ? palette.stripe : palette.canvas);
+                    drawText(
+                        rt, { (topLeft.x + bottomRight.x) / 2, topLeft.y + 2 }, FormatStringID(kStatNames[i]),
+                        statsText(TextAlignment::centre));
+                }
+            }
+            if (_stats.lines.empty())
+                return;
+
+            int32_t y = pageTop + statsPanelTop();
+            drawStatsPanel(rt, kStatsPanelLeft, y, kStatsWidth - 8, windowPos.y + height - kStatsPanelMargin - 1);
+            y += 1;
+
+            const auto isSorted = [this](StatsOrder order) { return _stats.hasRatings && order == _statsOrder; };
+            drawStatsHeading(rt, left, right, y, FormatStringID(STR_RIDE_STATS_MEASUREMENT), isSorted(StatsOrder::name), false);
+            if (_stats.hasRatings)
+                drawStatsHeading(
+                    rt, windowPos.x + kStatsResultLeft, right, y, FormatStringID(STR_RIDE_STATS_RESULT), false, false);
+            drawStatsHeading(
+                rt, windowPos.x + kStatsNeedLeft, right, y, FormatStringID(STR_RIDE_STATS_NEEDED), isSorted(StatsOrder::need),
+                false);
+            if (_stats.hasRatings)
+                drawStatsHeading(rt, left, right, y, FormatStringID(kStatNames[stat]), isSorted(StatsOrder::amount), true);
+            y += kStatsRowHeight;
+            fillStats(rt, left, y, right - 1, y, palette.accentDeep);
+            y += 2;
+
+            const auto changes = shownChanges();
+            int32_t scale = std::abs(_stats.missedAmounts[stat]);
+            for (const auto& line : _stats.lines)
+                scale = std::max({ scale, std::abs(line.amounts[stat]), line.most[stat] });
+            for (const auto* line : changes)
+                scale = std::max(scale, std::abs(line->amounts[stat]));
+
+            const auto rule = [&](PaletteIndex colour) { fillStats(rt, left, y - 1, right - 1, y - 1, colour); };
+            const auto drawAmount = [&](int32_t amount, int32_t most, bool withPlus) {
+                drawStatsBar(rt, y, amount, most, scale);
+                if (amount == 0)
+                    return;
+                const auto text = statsAmount(amount, stat, withPlus);
+                drawText(rt, { right, y + 3 }, amount < 0 ? statsBad(text) : text, statsText(TextAlignment::right));
+            };
+
+            for (const auto& group : sortStats(stat))
+            {
+                for (size_t i = 0; i < group.count; i++)
+                {
+                    const auto& line = _stats.lines[group.first + i];
+                    const auto label = statsLabel(line, stat);
+                    drawTextEllipsised(
+                        rt, { left, y + 3 }, kStatsResultLeft - kStatsLeft - 4, STR_STRING, stringArgument(label), statsText());
+                    drawText(rt, { windowPos.x + kStatsResultLeft, y + 3 }, line.result, statsText());
+
+                    const int32_t needLeft = windowPos.x + kStatsNeedLeft;
+                    const bool hasMark = line.need == RideNeed::met || line.need == RideNeed::missed;
+                    if (hasMark)
+                        drawStatsMark(rt, needLeft, y + 5, line.need == RideNeed::met);
+                    auto needed = line.needed;
+                    if (line.need == RideNeed::none && line.most[stat] > 0)
+                        needed = FormatStringID(STR_RIDE_STATS_AT_MOST, statsAmount(line.most[stat], stat, true).c_str());
+                    if (!needed.empty())
+                        drawText(
+                            rt, { needLeft + (hasMark ? 13 : 0), y + 3 },
+                            line.need == RideNeed::missed ? statsBad(needed) : statsSoft(needed), statsText());
+                    drawAmount(line.amounts[stat], line.most[stat], !line.isBase);
+                    y += kStatsRowHeight;
+                }
+                rule(palette.hairline);
+            }
+            if (!_stats.hasRatings)
+                return;
+
+            rule(palette.accentDeep);
+            if (_stats.needs > 0)
+            {
+                if (_stats.needsMissed > 0)
+                {
+                    drawText(
+                        rt, { left, y + 3 }, statsBad(FormatStringID(STR_RIDE_STATS_MISSED, _stats.needsMissed, _stats.needs)),
+                        statsText());
+                    drawAmount(_stats.missedAmounts[stat], 0, true);
+                }
+                else
+                {
+                    drawText(
+                        rt, { left, y + 3 },
+                        FormatStringID(_stats.needs == 1 ? STR_RIDE_STATS_ONE_MET : STR_RIDE_STATS_ALL_MET, _stats.needs),
+                        statsText());
+                    drawText(
+                        rt, { right, y + 3 }, statsSoft(FormatStringID(STR_RIDE_STATS_NO_DEDUCTION)),
+                        statsText(TextAlignment::right));
+                }
+                y += kStatsRowHeight;
+                rule(palette.hairline);
+            }
+            for (const auto* line : changes)
+            {
+                const auto label = statsLabel(*line, stat);
+                drawText(rt, { left, y + 3 }, line->amounts[stat] < 0 ? statsBad(label) : label, statsText());
+                drawAmount(line->amounts[stat], 0, true);
+                y += kStatsRowHeight;
+                rule(palette.hairline);
+            }
+            drawStatsTotal(rt, left, right, y + 5, kStatTotals[stat], statsAmount(_stats.totals[stat], stat, false));
+        }
+
+        static Formatter stringArgument(const u8string& text)
+        {
+            Formatter ft;
+            ft.Add<const char*>(text.c_str());
+            return ft;
         }
 
         void MeasurementsOnDraw(RenderTarget& rt)
@@ -6002,180 +6519,12 @@ namespace OpenRCT2::Ui::Windows
                     ft.Add<StringId>(ratingName);
                     stringId = !RideHasRatings(*ride) ? STR_NAUSEA_RATING_NOT_YET_AVAILABLE : STR_NAUSEA_RATING;
                     drawText(rt, screenCoords, stringId, ft);
-                    screenCoords.y += 2 * kListRowHeight;
-
-                    // Horizontal rule
-                    Rectangle::fillInset(
-                        rt, { screenCoords - ScreenCoordsXY{ 0, 6 }, screenCoords + ScreenCoordsXY{ 303, -5 } }, colours[1],
-                        Rectangle::BorderStyle::inset);
-
-                    if (!ride->flags.has(RideFlag::noRawStats))
-                    {
-                        if (ride->getRideTypeDescriptor().specialType == RtdSpecialType::miniGolf)
-                        {
-                            // Holes
-                            ft = Formatter();
-                            ft.Add<uint16_t>(ride->numHoles);
-                            drawText(rt, screenCoords, STR_HOLES, ft);
-                            screenCoords.y += kListRowHeight;
-                        }
-                        else
-                        {
-                            // Max speed
-                            ft = Formatter();
-                            ft.Add<int32_t>(ToHumanReadableSpeed(ride->maxSpeed));
-                            drawText(rt, screenCoords, STR_MAX_SPEED, ft);
-                            screenCoords.y += kListRowHeight;
-
-                            // Average speed
-                            ft = Formatter();
-                            ft.Add<int32_t>(ToHumanReadableSpeed(ride->averageSpeed));
-                            drawText(rt, screenCoords, STR_AVERAGE_SPEED, ft);
-                            screenCoords.y += kListRowHeight;
-
-                            // Ride time
-                            ft = Formatter();
-                            int32_t numTimes = 0;
-                            // TODO: STR_RIDE_TIME only takes up to 4 stations modify to take more
-                            // also if modified may need to be split into multiple format strings
-                            // as formatter cannot take more than 256 bytes
-                            for (int32_t i = 0; i < std::min<int32_t>(ride->numStations, 4); i++)
-                            {
-                                StationIndex stationIndex = StationIndex::FromUnderlying(numTimes);
-                                auto time = ride->getStation(stationIndex).segmentTime;
-                                if (time != 0)
-                                {
-                                    ft.Add<uint16_t>(STR_RIDE_TIME_ENTRY_WITH_SEPARATOR);
-                                    ft.Add<uint16_t>(time);
-                                    numTimes++;
-                                }
-                            }
-                            if (numTimes == 0)
-                            {
-                                ft.Add<uint16_t>(STR_RIDE_TIME_ENTRY);
-                                ft.Add<uint16_t>(0);
-                                numTimes++;
-                            }
-                            else
-                            {
-                                // sadly, STR_RIDE_TIME_ENTRY_WITH_SEPARATOR are defined with the separator AFTER an entry
-                                // therefore we set the last entry to use the no-separator format now, post-format
-                                ft.Rewind();
-                                ft.Increment((numTimes - 1) * 4);
-                                ft.Add<uint16_t>(STR_RIDE_TIME_ENTRY);
-                            }
-                            ft.Rewind();
-                            ft.Increment(numTimes * 4);
-                            ft.Add<uint16_t>(0);
-                            ft.Add<uint16_t>(0);
-                            ft.Add<uint16_t>(0);
-                            ft.Add<uint16_t>(0);
-                            drawTextEllipsised(rt, screenCoords, 308, STR_RIDE_TIME, ft);
-                            screenCoords.y += kListRowHeight;
-                        }
-
-                        // Ride length
-                        ft = Formatter();
-                        int32_t numLengths = 0;
-                        // TODO: see above STR_RIDE_LENGTH is also only able to display max 4
-                        for (int32_t i = 0; i < std::min<int32_t>(ride->numStations, 4); i++)
-                        {
-                            StationIndex stationIndex = StationIndex::FromUnderlying(i);
-                            auto length = ride->getStation(stationIndex).segmentLength;
-                            if (length != 0)
-                            {
-                                length >>= 16;
-                                ft.Add<StringId>(STR_RIDE_LENGTH_ENTRY_WITH_SEPARATOR);
-                                ft.Add<uint16_t>(length & 0xFFFF);
-                                numLengths++;
-                            }
-                        }
-                        if (numLengths == 0)
-                        {
-                            ft.Add<StringId>(STR_RIDE_LENGTH_ENTRY);
-                            ft.Add<uint16_t>(0);
-                            numLengths++;
-                        }
-                        else
-                        {
-                            // sadly, STR_RIDE_LENGTH_ENTRY_WITH_SEPARATOR are defined with the separator AFTER an entry
-                            // therefore we set the last entry to use the no-separator format now, post-format
-                            ft.Rewind();
-                            ft.Increment((numLengths - 1) * 4);
-                            ft.Add<StringId>(STR_RIDE_LENGTH_ENTRY);
-                        }
-                        ft.Rewind();
-                        ft.Increment(numLengths * 4);
-                        ft.Add<uint16_t>(0);
-                        ft.Add<uint16_t>(0);
-                        ft.Add<uint16_t>(0);
-                        ft.Add<uint16_t>(0);
-                        drawTextEllipsised(rt, screenCoords, 308, STR_RIDE_LENGTH, ft);
-
-                        screenCoords.y += kListRowHeight;
-
-                        if (ride->getRideTypeDescriptor().flags.has(RtdFlag::hasGForces))
-                        {
-                            // Max. positive vertical G's
-                            stringId = STR_MAX_POSITIVE_VERTICAL_G;
-                            ft = Formatter();
-                            ft.Add<fixed16_2dp>(ride->maxPositiveVerticalG);
-                            drawText(rt, screenCoords, stringId, ft);
-                            screenCoords.y += kListRowHeight;
-
-                            // Max. negative vertical G's
-                            stringId = STR_MAX_NEGATIVE_VERTICAL_G;
-                            ft = Formatter();
-                            ft.Add<int32_t>(ride->maxNegativeVerticalG);
-                            drawText(rt, screenCoords, stringId, ft);
-                            screenCoords.y += kListRowHeight;
-
-                            // Max lateral G's
-                            stringId = ride->maxLateralG > kRideGForcesRedLateral ? STR_MAX_LATERAL_G_RED : STR_MAX_LATERAL_G;
-                            ft = Formatter();
-                            ft.Add<fixed16_2dp>(ride->maxLateralG);
-                            drawText(rt, screenCoords, stringId, ft);
-                            screenCoords.y += kListRowHeight;
-
-                            // Total 'air' time
-                            ft = Formatter();
-                            ft.Add<fixed32_2dp>(ToHumanReadableAirTime(ride->totalAirTime));
-                            drawText(rt, screenCoords, STR_TOTAL_AIR_TIME, ft);
-                            screenCoords.y += kListRowHeight;
-                        }
-
-                        if (ride->getRideTypeDescriptor().flags.has(RtdFlag::hasDrops))
-                        {
-                            ft = Formatter();
-                            ft.Add<uint16_t>(ride->numDrops);
-                            drawText(rt, screenCoords, STR_DROPS, ft);
-                            screenCoords.y += kListRowHeight;
-
-                            // Highest drop height
-                            auto highestDropHeight = (ride->highestDropHeight * 3) / 4;
-                            ft = Formatter();
-                            ft.Add<int32_t>(highestDropHeight);
-                            drawText(rt, screenCoords, STR_HIGHEST_DROP_HEIGHT, ft);
-                            screenCoords.y += kListRowHeight;
-                        }
-
-                        if (ride->getRideTypeDescriptor().specialType != RtdSpecialType::miniGolf)
-                        {
-                            // Inversions
-                            if (ride->numInversions != 0)
-                            {
-                                ft = Formatter();
-                                ft.Add<uint16_t>(ride->numInversions);
-                                drawText(rt, screenCoords, STR_INVERSIONS, ft);
-                                screenCoords.y += kListRowHeight;
-                            }
-                        }
-                    }
                 }
                 else
                 {
                     drawText(rt, screenCoords, STR_NO_TEST_RESULTS_YET);
                 }
+                drawStats(rt);
             }
         }
 
@@ -6687,6 +7036,8 @@ namespace OpenRCT2::Ui::Windows
             const auto& rtd = ride->getRideTypeDescriptor();
 
             auto& park = getGameState().park;
+            if (RideHasAutomaticPrice(*ride))
+                return false;
 
             return Park::RidePricesUnlocked(park) || rtd.specialType == RtdSpecialType::toilet
                 || (rideEntry != nullptr && rideEntry->shop_item[0] != ShopItem::none);
@@ -6769,7 +7120,9 @@ namespace OpenRCT2::Ui::Windows
 
         void IncomeResize()
         {
-            auto newHeight = 194;
+            const auto* ride = GetRide(rideId);
+            const auto newHeight = ride != nullptr && RideHasAutomaticPrice(*ride) ? IncomeLinesTop(*ride) + 58
+                                                                                   : kPriceOldHeight;
             WindowSetResize(*this, { kMinimumWindowWidth, newHeight }, { kMinimumWindowWidth, newHeight });
         }
 
@@ -6850,13 +7203,20 @@ namespace OpenRCT2::Ui::Windows
 
             // If ride prices are locked, do not allow setting the price, unless we're dealing with a shop or toilet.
             const auto& rtd = ride->getRideTypeDescriptor();
-            const bool primaryPriceLocked = !Park::RidePricesUnlocked(park) && rideEntry->shop_item[0] == ShopItem::none
-                && rtd.specialType != RtdSpecialType::toilet;
+            const bool isAutomatic = RideHasAutomaticPrice(*ride);
+            const bool primaryPriceLocked = isAutomatic
+                || (!Park::RidePricesUnlocked(park) && rideEntry->shop_item[0] == ShopItem::none
+                    && rtd.specialType != RtdSpecialType::toilet);
             setWidgetDisabled(WIDX_PRIMARY_PRICE, primaryPriceLocked);
+            setWidgetDisabled(WIDX_PRIMARY_PRICE_INCREASE, isAutomatic);
+            setWidgetDisabled(WIDX_PRIMARY_PRICE_DECREASE, isAutomatic);
             if (primaryPriceLocked)
             {
-                widgets[WIDX_PRIMARY_PRICE_LABEL].tooltip = STR_RIDE_INCOME_ADMISSION_PAY_FOR_ENTRY_TIP;
-                widgets[WIDX_PRIMARY_PRICE].tooltip = STR_RIDE_INCOME_ADMISSION_PAY_FOR_ENTRY_TIP;
+                StringId tip = STR_RIDE_INCOME_ADMISSION_PAY_FOR_ENTRY_TIP;
+                if (isAutomatic && !RideIsFree(*ride))
+                    tip = STR_ERR_RIDE_PRICE_AUTOMATIC;
+                widgets[WIDX_PRIMARY_PRICE_LABEL].tooltip = tip;
+                widgets[WIDX_PRIMARY_PRICE].tooltip = tip;
             }
 
             widgets[WIDX_PRIMARY_PRICE_LABEL].text = STR_RIDE_INCOME_ADMISSION_PRICE;
@@ -6873,6 +7233,9 @@ namespace OpenRCT2::Ui::Windows
                 _spinnerCaption0 = FormatStringID(STR_CURRENCY2DP, ridePrimaryPrice);
                 widgets[WIDX_PRIMARY_PRICE].setString(_spinnerCaption0.c_str());
             }
+            // Drawn by the page, as a locked price is no less readable.
+            if (isAutomatic)
+                widgets[WIDX_PRIMARY_PRICE].setString("");
 
             ShopItem primaryItem = ShopItem::admission;
             if (rtd.specialType == RtdSpecialType::toilet || ((primaryItem = rideEntry->shop_item[0]) != ShopItem::none))
@@ -6918,8 +7281,142 @@ namespace OpenRCT2::Ui::Windows
                     widgets[WIDX_SECONDARY_PRICE].setString(_spinnerCaption1.c_str());
                 }
             }
+            const int32_t secondaryDown = isAutomatic
+                ? IncomeSecondaryTop(*ride) - _incomeWidgets[WIDX_SECONDARY_PRICE].top
+                : widgets[WIDX_PAGE_BACKGROUND].top - _incomeWidgets[WIDX_PAGE_BACKGROUND].top;
+            for (WidgetIndex i = WIDX_SECONDARY_PRICE_LABEL; i <= WIDX_SECONDARY_PRICE_SAME_THROUGHOUT_PARK; i++)
+            {
+                widgets[i].top = _incomeWidgets[i].top + secondaryDown;
+                widgets[i].bottom = _incomeWidgets[i].bottom + secondaryDown;
+            }
+            IncomeResize();
 
             WindowAlignTabs(this, WIDX_TAB_1, WIDX_TAB_10);
+        }
+
+        // How many lines the panel has between its heading and the price.
+        static int32_t pricePanelRows(const Ride& ride)
+        {
+            return 3 + static_cast<int32_t>(RideCalculateAdmissionPrice(ride).extras.size());
+        }
+
+        static int32_t pricePanelHeight(const Ride& ride)
+        {
+            return 1 + kStatsRowHeight + 2 + pricePanelRows(ride) * kStatsRowHeight + 5 + kStatsTotalHeight
+                + kPriceFootnoteHeight + 5;
+        }
+
+        // Where the price of the photo goes, if there is one.
+        int32_t IncomeSecondaryTop(const Ride& ride) const
+        {
+            const int32_t top = widgets[WIDX_PAGE_BACKGROUND].top;
+            if (RideIsFree(ride) || !RideHasRatings(ride))
+                return top + 48;
+            return top + kPricePanelTop + pricePanelHeight(ride) + 7;
+        }
+
+        int32_t IncomeLinesTop(const Ride& ride) const
+        {
+            const bool hasSecondary = widgets[WIDX_SECONDARY_PRICE].isVisible();
+            return IncomeSecondaryTop(ride) + (hasSecondary ? 44 : 0);
+        }
+
+        void drawPriceLock(RenderTarget& rt) const
+        {
+            const auto& widget = widgets[WIDX_PRIMARY_PRICE];
+            const auto pos = windowPos + ScreenCoordsXY{ widgets[WIDX_PRIMARY_PRICE_DECREASE].left - 14, widget.top + 3 };
+            const auto colour = UiTheme::contentPalette().accentDeep;
+            fillStats(rt, pos.x, pos.y + 4, pos.x + 6, pos.y + 8, colour);
+            fillStats(rt, pos.x + 1, pos.y + 1, pos.x + 1, pos.y + 3, colour);
+            fillStats(rt, pos.x + 5, pos.y + 1, pos.x + 5, pos.y + 3, colour);
+            fillStats(rt, pos.x + 2, pos.y, pos.x + 4, pos.y, colour);
+
+            // The signs of the two buttons, faint because they do nothing.
+            const auto palette = UiTheme::contentPalette();
+            for (const auto index : { WIDX_PRIMARY_PRICE_INCREASE, WIDX_PRIMARY_PRICE_DECREASE })
+            {
+                const auto& button = widgets[index];
+                const int32_t x = windowPos.x + button.midX(), y = windowPos.y + button.midY();
+                fillStats(
+                    rt, windowPos.x + button.left + 1, windowPos.y + button.top + 1, windowPos.x + button.right - 1,
+                    windowPos.y + button.bottom - 1, palette.canvas);
+                fillStats(rt, x - 2, y, x + 2, y, palette.muted);
+                if (index == WIDX_PRIMARY_PRICE_INCREASE)
+                    fillStats(rt, x, y - 2, x, y + 2, palette.muted);
+            }
+        }
+
+        // The locked price of a ride, and how it comes about.
+        void drawAdmissionPrice(RenderTarget& rt, const Ride& ride) const
+        {
+            const UiTheme::ScopedExactFills exactFills;
+            const auto ink = TextPaint{ ColourWithFlags{ Drawing::Colour::black } };
+            const auto& widget = widgets[WIDX_PRIMARY_PRICE];
+            const int32_t valueLeft = windowPos.x + widget.left + 3;
+            const auto price = RideGetPrice(ride);
+            drawText(
+                rt, { valueLeft, windowPos.y + widget.top + 1 },
+                price == 0 ? FormatStringID(STR_FREE) : FormatStringID(STR_CURRENCY2DP, price), ink);
+            drawPriceLock(rt);
+
+            const int32_t pageTop = windowPos.y + widgets[WIDX_PAGE_BACKGROUND].top;
+            if (RideIsFree(ride) || !RideHasRatings(ride))
+            {
+                drawTextWrapped(
+                    rt, { windowPos.x + 5, pageTop + kPriceNoteTop + 1 }, width - 10,
+                    RideIsFree(ride) ? STR_RIDE_PRICE_FREE : STR_RIDE_PRICE_TESTERS, statsText());
+                return;
+            }
+
+            const auto percent = kPriceDifficultyPercent[static_cast<size_t>(GetPriceDifficulty())];
+            const auto palette = UiTheme::contentPalette();
+            const auto admission = RideCalculateAdmissionPrice(ride);
+            const int32_t left = windowPos.x + kStatsLeft, right = windowPos.x + kPriceRight;
+            int32_t y = pageTop + kPricePanelTop;
+            drawStatsPanel(rt, kStatsPanelLeft, y, kMinimumWindowWidth - 8, y + pricePanelHeight(ride) - 1);
+            y += 1;
+
+            const auto drawRow = [&](const u8string& name, const u8string& points, const u8string& most,
+                                     const u8string& perPoint, const u8string& amount) {
+                const auto end = statsText(TextAlignment::right);
+                drawText(rt, { left, y + 3 }, name, statsText());
+                drawText(rt, { windowPos.x + kPricePointsRight, y + 3 }, points, end);
+                drawText(rt, { windowPos.x + kPriceMaxRight, y + 3 }, statsSoft(most), end);
+                drawText(rt, { windowPos.x + kPricePerPointRight, y + 3 }, perPoint, end);
+                drawText(rt, { right, y + 3 }, amount, end);
+                y += kStatsRowHeight;
+            };
+            drawRow(
+                statsSoft(FormatStringID(STR_RIDE_PRICE_RATING)), statsSoft(FormatStringID(STR_RIDE_PRICE_POINTS)),
+                FormatStringID(STR_RIDE_PRICE_MAX_PER_POINT), FormatStringID(STR_RIDE_PRICE_PER_POINT),
+                statsSoft(FormatStringID(STR_RIDE_STATS_PRICE)));
+            // Beside the heading, so that it still ends where the prices do.
+            drawText(rt, { windowPos.x + kPricePerPointRight + 1, y - kStatsRowHeight + 3 }, u8string_view("*"), statsText());
+            fillStats(rt, left, y, right - 1, y, palette.accentDeep);
+            y += 2;
+
+            const std::array<int32_t, 3> points = { ride.ratings.excitement, ride.ratings.intensity, ride.ratings.nausea };
+            for (size_t i = 0; i < points.size(); i++)
+            {
+                drawRow(
+                    FormatStringID(kStatNames[i]), FormatStringID(STR_RIDE_STATS_POINTS, points[i]),
+                    FormatMoneyHundredths(admission.maxPerPoint[i]), FormatMoneyHundredths(admission.perPoint[i]),
+                    FormatStringID(STR_CURRENCY2DP, admission.amounts[i]));
+                fillStats(rt, left, y - 1, right - 1, y - 1, palette.hairline);
+            }
+            for (const auto& extra : admission.extras)
+            {
+                const auto name = FormatStringID(GetAdmissionExtraLabel(extra), extra.months);
+                const auto amount = (extra.amount > 0 ? "+" : "") + FormatStringID(STR_CURRENCY2DP, extra.amount);
+                const bool isLess = extra.amount < 0;
+                drawRow(isLess ? statsBad(name) : name, {}, {}, {}, isLess ? statsBad(amount) : amount);
+                fillStats(rt, left, y - 1, right - 1, y - 1, palette.hairline);
+            }
+            drawStatsTotal(
+                rt, left, right, y + 5, STR_RIDE_STATS_TOTAL_PRICE, FormatStringID(STR_CURRENCY2DP, admission.total));
+            drawText(
+                rt, { right + 4, y + 5 + kStatsTotalHeight + 4 }, statsSoft(FormatStringID(STR_RIDE_PRICE_MULTIPLIER, percent)),
+                statsText(TextAlignment::right));
         }
 
         void IncomeOnDraw(RenderTarget& rt)
@@ -6941,6 +7438,12 @@ namespace OpenRCT2::Ui::Windows
 
             auto screenCoords = windowPos
                 + ScreenCoordsXY{ widgets[WIDX_PAGE_BACKGROUND].left + 4, widgets[WIDX_PAGE_BACKGROUND].top + 33 };
+            const bool isAutomatic = RideHasAutomaticPrice(*ride);
+            if (isAutomatic)
+            {
+                drawAdmissionPrice(rt, *ride);
+                screenCoords.y = windowPos.y + IncomeSecondaryTop(*ride) - 18;
+            }
 
             // Primary item profit / loss per item sold
             primaryItem = rideEntry->shop_item[0];
@@ -6986,6 +7489,8 @@ namespace OpenRCT2::Ui::Windows
                 drawText(rt, screenCoords, stringId, ft);
             }
             screenCoords.y += 18;
+            if (isAutomatic)
+                screenCoords.y = windowPos.y + IncomeLinesTop(*ride);
 
             // Income per hour
             if (ride->incomePerHour != kMoney64Undefined)

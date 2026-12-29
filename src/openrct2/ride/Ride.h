@@ -44,6 +44,7 @@ namespace OpenRCT2
     class StationObject;
 
     struct RideTypeDescriptor;
+    struct RideRatingsBreakdown;
     struct TileElement;
     struct TrackElement;
 
@@ -453,6 +454,9 @@ namespace OpenRCT2
         uint8_t shelteredEighths{};
 
         std::unique_ptr<RideMeasurement> measurement;
+
+        // How the ratings came about. Not saved.
+        std::shared_ptr<const RideRatingsBreakdown> ratingsBreakdown;
 
     public:
         RideStation& getStation(StationIndex stationIndex = StationIndex::FromUnderlying(0));

@@ -397,12 +397,10 @@ namespace OpenRCT2
         }
     }
 
-    template<size_t TDecimalPlace, bool TDigitSep, typename T>
-    void FormatCurrency(FormatBuffer& ss, T rawValue)
+    // The value is in hundredths of the chosen currency.
+    template<size_t TDecimalPlace, bool TDigitSep>
+    static void FormatCurrencyValue(FormatBuffer& ss, const CurrencyDescriptor* currencyDesc, int64_t value)
     {
-        auto currencyDesc = &CurrencyDescriptors[EnumValue(Config::Get().general.currencyFormat)];
-        auto value = static_cast<int64_t>(rawValue) * currencyDesc->rate;
-
         // Negative sign
         if (value < 0)
         {
@@ -451,6 +449,22 @@ namespace OpenRCT2
         {
             ss << symbol;
         }
+    }
+
+    template<size_t TDecimalPlace, bool TDigitSep, typename T>
+    void FormatCurrency(FormatBuffer& ss, T rawValue)
+    {
+        const auto* currencyDesc = &CurrencyDescriptors[EnumValue(Config::Get().general.currencyFormat)];
+        FormatCurrencyValue<TDecimalPlace, TDigitSep>(ss, currencyDesc, static_cast<int64_t>(rawValue) * currencyDesc->rate);
+    }
+
+    std::string FormatMoneyHundredths(int64_t hundredths)
+    {
+        const auto* currencyDesc = &CurrencyDescriptors[EnumValue(Config::Get().general.currencyFormat)];
+        FormatBuffer ss;
+        // Rates are for ten pence.
+        FormatCurrencyValue<2, true>(ss, currencyDesc, hundredths * currencyDesc->rate / 10);
+        return ss.data();
     }
 
     template<typename T>
