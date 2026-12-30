@@ -38,6 +38,9 @@ enum
 {
     SC_UNIDENTIFIED = 255,
 
+    // Comes with this version of the game, for trying things out
+    SC_TEST_SCENARIO = 254,
+
     // RCT
     SC_FOREST_FRONTIERS = 0,
     SC_DYNAMITE_DUNES,

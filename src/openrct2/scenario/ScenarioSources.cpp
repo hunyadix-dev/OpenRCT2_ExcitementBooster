@@ -121,6 +121,7 @@ namespace OpenRCT2::ScenarioSources
     // RCT
     static constexpr ScenarioTitleDescriptor kScenarioTitlesRCT1[] =
     {
+        { SC_TEST_SCENARIO,     "Test Scenario",     Scenario::Category::beginner,    {}                                     },
         { SC_FOREST_FRONTIERS,  "Forest Frontiers",  Scenario::Category::beginner,    "rct1.scenario_meta.forest_frontiers"  },
         { SC_DYNAMITE_DUNES,    "Dynamite Dunes",    Scenario::Category::beginner,    "rct1.scenario_meta.dynamite_dunes"    },
         { SC_LEAFY_LAKE,        "Leafy Lake",        Scenario::Category::beginner,    "rct1.scenario_meta.leafy_lake"        },

@@ -730,7 +730,8 @@ namespace OpenRCT2::Ui::Windows
                 ScenarioListItem scenarioItem;
                 scenarioItem.type = ListItemType::scenario;
                 scenarioItem.scenario.scenario = scenario;
-                if (IsLockingEnabled())
+                // The test scenario is always there, and does not take the place of another one.
+                if (IsLockingEnabled() && scenario->ScenarioId != SC_TEST_SCENARIO)
                 {
                     scenarioItem.scenario.is_locked = numUnlocks <= 0;
                     if (scenario->Highscore == nullptr)

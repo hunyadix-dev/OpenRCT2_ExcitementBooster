@@ -121,7 +121,7 @@ class ScenarioFileIndex final : public FileIndex<ScenarioIndexEntry>
 {
 private:
     static constexpr uint32_t kMagicNumber = 0x58444953; // SIDX
-    static constexpr uint16_t kVersion = 9;
+    static constexpr uint16_t kVersion = 10;
     static constexpr auto kPattern = "*.sc4;*.sc6;*.sea;*.park";
 
 public:
@@ -132,6 +132,7 @@ public:
                   env.GetDirectoryPath(DirBase::rct1, DirId::scenarios),
                   env.GetDirectoryPath(DirBase::rct2, DirId::scenarios),
                   env.GetDirectoryPath(DirBase::user, DirId::scenarios),
+                  env.GetDirectoryPath(DirBase::openrct2, DirId::scenarios),
               }))
     {
     }
@@ -247,6 +248,15 @@ private:
             {
                 if (importer->PopulateIndexEntry(entry))
                 {
+                    // Scenarios in the park format normally go under "other", but the one of the game itself has its own place.
+                    SourceDescriptor source;
+                    if (String::iequals(extension, ".park") && ScenarioSources::TryGetByName(entry->InternalName, &source)
+                        && source.id == SC_TEST_SCENARIO)
+                    {
+                        entry->SourceGame = ScenarioSource{ source.source };
+                        entry->SourceIndex = source.index;
+                        entry->ScenarioId = source.id;
+                    }
                     entry->Path = path;
                     entry->Timestamp = timestamp;
                     return true;

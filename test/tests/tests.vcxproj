@@ -109,6 +109,7 @@
     <ClCompile Include="ScenarioPatcherTests.cpp" />
     <ClCompile Include="ScriptingTests.cpp" />
     <ClCompile Include="TestData.cpp" />
+    <ClCompile Include="TestScenarioTests.cpp" />
     <ClCompile Include="tests.cpp" />
     <ClCompile Include="StringTest.cpp" />
     <ClCompile Include="tests_pch.cpp" Condition="'$(UsePCH)'=='true'">
