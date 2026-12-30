@@ -13,7 +13,12 @@
 #include <openrct2/GameState.h>
 #include <openrct2/OpenRCT2.h>
 #include <openrct2/actions/GameActionResult.h>
+#include <openrct2/actions/GameActionRunner.h>
+#include <openrct2/actions/ride/RideCreateAction.h>
 #include <openrct2/actions/ride/RideSetPriceAction.h>
+#include <openrct2/actions/ride/RideSetStatusAction.h>
+#include <openrct2/actions/track/TrackPlaceAction.h>
+#include <openrct2/object/ObjectManager.h>
 #include <openrct2/ride/Ride.h>
 #include <openrct2/ride/RideData.h>
 #include <openrct2/ride/RideManager.hpp>
@@ -24,7 +29,7 @@
 
 using namespace OpenRCT2;
 
-// In the test scenario a popcorn stall stands next to a 3D cinema.
+// In the test scenario, with a popcorn stall next to its 3D cinema.
 class ShopPricingTests : public testing::Test
 {
 protected:
@@ -39,6 +44,25 @@ protected:
         const auto path = std::filesystem::path(__FILE__).parent_path() / "../../data/scenario/test_scenario.park";
         ASSERT_TRUE(_context->LoadParkFromFile(path.string(), false, true));
         SetWeather(15, Weather::Type::sunny);
+        BuildStall();
+    }
+
+    void BuildStall()
+    {
+        auto& gameState = getGameState();
+        gameState.cheats.sandboxMode = true;
+        const auto entry = _context->GetObjectManager().GetLoadedObjectEntryIndex("rct2.ride.popcs");
+        auto create = GameActions::RideCreateAction(RIDE_TYPE_FOOD_STALL, entry, 0, 0, 0, RideInspection::every30Minutes);
+        const auto created = GameActions::ExecuteNested(&create, gameState);
+        ASSERT_EQ(created.error, GameActions::Status::ok);
+        const auto id = created.getData<RideId>();
+        const auto piece = GetRideTypeDescriptor(RIDE_TYPE_FOOD_STALL).StartTrackPiece;
+        auto place = GameActions::TrackPlaceAction(
+            id, piece, RIDE_TYPE_FOOD_STALL, { 26 * 32, 40 * 32, 14 * 8, 3 }, 0, 0, 0, {}, false);
+        ASSERT_EQ(GameActions::ExecuteNested(&place, gameState).error, GameActions::Status::ok);
+        auto open = GameActions::RideSetStatusAction(id, RideStatus::open);
+        ASSERT_EQ(GameActions::ExecuteNested(&open, gameState).error, GameActions::Status::ok);
+        gameState.cheats.sandboxMode = false;
     }
 
     static void SetWeather(int8_t celsius, Weather::Type type)

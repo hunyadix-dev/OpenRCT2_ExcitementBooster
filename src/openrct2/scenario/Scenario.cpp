@@ -65,7 +65,10 @@ static void ScenarioCheckObjective(GameState_t& gameState);
 void ScenarioBegin(GameState_t& gameState)
 {
     GameLoadInit(); // NB: calls `setActiveScene`
+    // A scenario can start with something already being researched.
+    auto researchTree = std::move(gameState.researchTree);
     ScenarioReset(gameState);
+    gameState.researchTree = std::move(researchTree);
 
     if (gameState.scenarioOptions.objective.Type != ObjectiveType::none && !gLoadKeepWindowsOpen)
         ContextOpenWindowView(WindowView::parkObjective);
