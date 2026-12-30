@@ -134,7 +134,8 @@ namespace OpenRCT2::Ui::Windows::SmoothArt
     enum class Look : uint8_t
     {
         normal, // as it is, its edge feathered into the frame
-        faded,  // locked: halfway to the page colour, still in colour
+        soft,   // locked: a little paler, clearly in colour
+        faded,  // halfway to the page colour, still in colour
         grey,   // not in this park
     };
 
@@ -222,7 +223,9 @@ namespace OpenRCT2::Ui::Windows::SmoothArt
                     continue;
                 Rgb colour{ static_cast<int32_t>(r / opaque), static_cast<int32_t>(g / opaque),
                             static_cast<int32_t>(b / opaque) };
-                if (look == Look::faded)
+                if (look == Look::soft)
+                    colour = Mix(colour, pageRgb, 30);
+                else if (look == Look::faded)
                     colour = Mix(colour, pageRgb, 55);
                 else if (look == Look::grey)
                 {

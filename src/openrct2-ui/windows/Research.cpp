@@ -1235,7 +1235,34 @@ namespace OpenRCT2::Ui::Windows
         {
             if (state == ResearchNodeState::absent)
                 return ResearchArt::Look::grey;
-            return state == ResearchNodeState::locked ? ResearchArt::Look::faded : ResearchArt::Look::normal;
+            return state == ResearchNodeState::locked ? ResearchArt::Look::soft : ResearchArt::Look::normal;
+        }
+
+        static constexpr int32_t kNameWidth = kHalfSlot * 2 - 4;
+
+        static FontStyle NameStyle(ResearchNodeState state)
+        {
+            return IsQuiet(state) ? FontStyle::small : FontStyle::medium;
+        }
+
+        // One line, or the two of the most even lengths when it is too wide.
+        static std::vector<std::string> NameLines(const std::string& name, FontStyle style, int32_t width)
+        {
+            if (getStringWidth(name, style) <= width)
+                return { name };
+            std::vector<std::string> best = { name };
+            int32_t bestWidth = std::numeric_limits<int32_t>::max();
+            for (auto at = name.find_first_of(" -"); at != std::string::npos; at = name.find_first_of(" -", at + 1))
+            {
+                auto first = name.substr(0, name[at] == '-' ? at + 1 : at), second = name.substr(at + 1);
+                const auto widest = std::max(getStringWidth(first, style), getStringWidth(second, style));
+                if (widest < bestWidth)
+                {
+                    bestWidth = widest;
+                    best = { std::move(first), std::move(second) };
+                }
+            }
+            return best;
         }
 
         static bool IsQuiet(ResearchNodeState state)
@@ -1255,12 +1282,14 @@ namespace OpenRCT2::Ui::Windows
             const int32_t b = t + kCardSize - 1;
 
             // Frame, two pixels: gold with a deep gold edge when owned or being researched, gold when it can be
-            // researched, pale when locked.
+            // researched, a thin gold line when locked, pale when the park does not have it.
             PaletteIndex frame = palette.accent;
             PaletteIndex edge = palette.accent;
             if (state == ResearchNodeState::owned || state == ResearchNodeState::researching)
                 edge = palette.accentDeep;
-            else if (IsQuiet(state))
+            else if (state == ResearchNodeState::locked)
+                frame = palette.canvas;
+            else if (state == ResearchNodeState::absent)
                 frame = edge = palette.hairline;
             DrawRect(rt, l + 1, t + 1, r - 1, b - 1, frame);
             DrawCutOutline(rt, l, t, r, b, edge);
@@ -1331,15 +1360,20 @@ namespace OpenRCT2::Ui::Windows
                 }
             }
 
-            auto ft = Formatter();
-            const auto name = ShortName(tree, index);
-            ft.Add<const char*>(name.c_str());
-            constexpr int32_t kNameWidth = kHalfSlot * 2 - 4;
-            const auto nameStyle = getStringWidth(name, FontStyle::medium) <= kNameWidth ? FontStyle::medium : FontStyle::small;
-            drawTextEllipsised(
-                rt, { l + kCardSize / 2, b + 6 }, kNameWidth,
-                IsQuiet(state) ? StringId{ STR_RESEARCH_SOFT_STRING } : StringId{ STR_STRING }, ft,
-                { ColourWithFlags{ Colour::black }, nameStyle, TextAlignment::centre });
+            // Bold tells what is researched or can be, whatever the length of the name: a long one takes two lines.
+            const auto nameStyle = NameStyle(state);
+            const auto lines = NameLines(ShortName(tree, index), nameStyle, kNameWidth);
+            int32_t nameTop = lines.size() > 1 ? b + 2 : b + 6;
+            for (const auto& line : lines)
+            {
+                auto ft = Formatter();
+                ft.Add<const char*>(line.c_str());
+                drawTextEllipsised(
+                    rt, { l + kCardSize / 2, nameTop }, kNameWidth,
+                    IsQuiet(state) ? StringId{ STR_RESEARCH_SOFT_STRING } : StringId{ STR_STRING }, ft,
+                    { ColourWithFlags{ Colour::black }, nameStyle, TextAlignment::centre });
+                nameTop += 10;
+            }
         }
 
         void TreeDrawLanes(RenderTarget& rt)
@@ -1497,7 +1531,9 @@ namespace OpenRCT2::Ui::Windows
                 // Several requirements arrive at separate points, so a line shared with a neighbour can't be misread.
                 const int32_t childX = at.x + kCardSize / 2
                     + (static_cast<int32_t>(i) * 2 - static_cast<int32_t>(parents.size()) + 1) * 9;
-                const int32_t startY = from.y + kCardSize + 18;
+                const auto nameStyle = NameStyle(ResearchTreeGetState(tree, parents[i], isInvented));
+                const bool hasLongName = NameLines(ShortName(tree, parents[i]), nameStyle, kNameWidth).size() > 1;
+                const int32_t startY = from.y + kCardSize + (hasLongName ? 23 : 18);
                 const int32_t endY = at.y - 4;
                 const int32_t left = std::min(parentX, childX);
                 const int32_t right = std::max(parentX, childX);
