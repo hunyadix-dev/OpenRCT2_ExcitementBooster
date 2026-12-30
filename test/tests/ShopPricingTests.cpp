@@ -85,7 +85,7 @@ protected:
 
 TEST_F(ShopPricingTests, difficulty_leaves_part_of_the_profit)
 {
-    const auto price = ShopCalculatePrice(ShopItem::popcorn, 0.20_GBP);
+    const auto price = ShopCalculatePrice(ShopItem::popcorn, 0.20_GBP, 75);
     EXPECT_EQ(price.base, 1.30_GBP);
     EXPECT_EQ(price.hot, 0);
     EXPECT_EQ(price.cold, -0.20_GBP);
@@ -98,11 +98,12 @@ TEST_F(ShopPricingTests, difficulty_leaves_part_of_the_profit)
     EXPECT_EQ(ShopCalculatePrice(ShopItem::popcorn, 0.20_GBP, 65).total, 1.20_GBP);
     EXPECT_EQ(ShopCalculatePrice(ShopItem::popcorn, 0.20_GBP, 55).total, 1.10_GBP);
     EXPECT_EQ(ShopCalculatePrice(ShopItem::popcorn, 0.20_GBP, 50).total, 1.00_GBP);
+    EXPECT_EQ(ShopCalculatePrice(ShopItem::popcorn, 0.20_GBP).total, 1.10_GBP); // plays as normal
 }
 
 TEST_F(ShopPricingTests, weather)
 {
-    const auto total = [](ShopItem item) { return ShopCalculatePrice(item, 0).total; };
+    const auto total = [](ShopItem item) { return ShopCalculatePrice(item, 0, 75).total; };
     EXPECT_EQ(total(ShopItem::drink), 1.00_GBP);
     EXPECT_EQ(total(ShopItem::umbrella), 3.10_GBP);
     SetWeather(21, Weather::Type::sunny);
@@ -152,13 +153,13 @@ TEST_F(ShopPricingTests, partner_attractions)
     EXPECT_EQ(ShopGetHighestAcceptedPrice(stall, ShopItem::popcorn), 1.50_GBP);
     stall.price[0] = 0;
     ShopUpdatePrices(stall);
-    EXPECT_EQ(stall.price[0], 1.30_GBP);
+    EXPECT_EQ(stall.price[0], 1.10_GBP);
 
     // Only while it is open.
     cinema.status = RideStatus::closed;
     EXPECT_EQ(ShopGetPartnerAmount(ShopGetPartners(stall)), 0);
     ShopUpdatePrices(stall);
-    EXPECT_EQ(stall.price[0], 1.10_GBP);
+    EXPECT_EQ(stall.price[0], 0.90_GBP);
     cinema.status = RideStatus::open;
 
     // Five tiles from its edge, not six. It covers three by three.

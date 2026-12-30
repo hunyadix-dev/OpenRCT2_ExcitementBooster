@@ -1192,7 +1192,7 @@ namespace OpenRCT2
             + (((ride.ratings.intensity * ratingsMultipliers.intensity) * 32) >> 15)
             + (((ride.ratings.nausea * ratingsMultipliers.nausea) * 32) >> 15);
 
-        const auto& age = GetRideAgeFactor(ride);
+        const auto age = GetRideAgeFactor(ride);
         value = (value * age.multiplier) / age.divisor + age.summand;
 
         // Other ride of same type penalty

@@ -156,28 +156,58 @@ TEST_F(RidePricingTests, price_is_points_times_price_per_point)
     RideRating::UpdateRide(ride);
     ASSERT_EQ(ride.ratings, (RideRating::Tuple{ 626, 683, 382 }));
 
-    const auto price = RideCalculateAdmissionPrice(ride);
+    const auto price = RideCalculateAdmissionPrice(ride, 75);
     EXPECT_EQ(price.maxPerPoint, (std::array<int32_t, 3>{ 102, 64, 16 }));
     EXPECT_EQ(price.perPoint, (std::array<int32_t, 3>{ 76, 48, 12 }));
     EXPECT_EQ(price.amounts, (std::array<money64, 3>{ 4.80_GBP, 3.30_GBP, 0.50_GBP }));
     ASSERT_EQ(price.extras.size(), 1u);
     EXPECT_EQ(price.extras[0].type, AdmissionExtraType::newRide);
-    EXPECT_EQ(price.extras[0].amount, 1.50_GBP);
-    EXPECT_EQ(price.total, 10.10_GBP);
-    EXPECT_EQ(RideCalculateAdmissionPrice(ride, 65).total, 8.70_GBP);
-    EXPECT_EQ(RideCalculateAdmissionPrice(ride, 55).total, 7.30_GBP);
-    EXPECT_EQ(RideCalculateAdmissionPrice(ride, 50).total, 6.70_GBP);
+    EXPECT_EQ(price.extras[0].amount, 0.80_GBP);
+    EXPECT_EQ(price.total, 9.40_GBP);
+    EXPECT_EQ(RideCalculateAdmissionPrice(ride, 65).total, 8.10_GBP);
+    EXPECT_EQ(RideCalculateAdmissionPrice(ride, 55).total, 6.80_GBP);
+    EXPECT_EQ(RideCalculateAdmissionPrice(ride, 50).total, 6.20_GBP);
+    EXPECT_EQ(RideCalculateAdmissionPrice(ride).total, 6.80_GBP); // plays as normal
 
     // Older: the bonus goes, then a quarter of the price.
     ride.buildDate -= 20;
-    EXPECT_EQ(RideCalculateAdmissionPrice(ride).total, 8.60_GBP);
+    EXPECT_EQ(RideCalculateAdmissionPrice(ride, 75).total, 8.60_GBP);
     ride.buildDate -= 20;
-    EXPECT_EQ(RideCalculateAdmissionPrice(ride).total, 6.50_GBP);
+    EXPECT_EQ(RideCalculateAdmissionPrice(ride, 75).total, 6.50_GBP);
     ride.buildDate += 40;
 
     // A stunt adds half.
     getGameState().park.marketingOpportunities.rewards.push_back({ "tea", ride.id, 10, 10, {} });
-    EXPECT_EQ(RideCalculateAdmissionPrice(ride).total, 15.20_GBP);
+    EXPECT_EQ(RideCalculateAdmissionPrice(ride, 75).total, 14.10_GBP);
+}
+
+// Half of what the official game gives, for as long.
+TEST_F(RidePricingTests, new_ride_bonus)
+{
+    Load("BigMapTest.sv6");
+    ChargeForRides();
+    auto& ride = Find("Microfobia");
+    ride.buildDate += ride.getAge();
+    ASSERT_EQ(ride.getAge(), 0);
+    for (int32_t month = 0; month < 16; month++)
+    {
+        RideRating::UpdateRide(ride);
+        const auto full = month < 5 ? 3.00_GBP : (month < 13 ? 1.00_GBP : 0.00_GBP);
+        const auto normal = month < 5 ? 1.70_GBP : (month < 13 ? 0.60_GBP : 0.00_GBP);
+        const auto most = RideCalculateAdmissionPrice(ride, 100);
+        const auto price = RideCalculateAdmissionPrice(ride);
+        EXPECT_EQ(price.total, 6.20_GBP + normal) << month;
+        ASSERT_EQ(price.extras.size(), full == 0 ? 0u : 1u) << month;
+        if (full != 0)
+        {
+            EXPECT_EQ(price.extras[0].type, AdmissionExtraType::newRide);
+            EXPECT_EQ(price.extras[0].months, month);
+            EXPECT_EQ(price.extras[0].amount, normal) << month;
+            EXPECT_EQ(most.extras[0].amount, full) << month;
+        }
+        EXPECT_LE(price.total, RideGetHighestAcceptedPrice(ride)) << month;
+        ride.buildDate--;
+    }
 }
 
 TEST_F(RidePricingTests, needs)
@@ -221,7 +251,7 @@ TEST_F(RidePricingTests, the_game_sets_the_price)
     RideRating::UpdateRide(ride);
     ride.price[0] = 0.10_GBP;
     RideUpdateAdmissionPrices(gameState);
-    EXPECT_EQ(RideGetPrice(ride), 10.10_GBP);
+    EXPECT_EQ(RideGetPrice(ride), 6.80_GBP);
 
     // Players cannot change it, but they can that of a photo.
     EXPECT_EQ(

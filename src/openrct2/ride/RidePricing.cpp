@@ -33,7 +33,7 @@ namespace OpenRCT2
 
     PriceDifficulty GetPriceDifficulty()
     {
-        return PriceDifficulty::casual;
+        return PriceDifficulty::normal;
     }
 
     int32_t AdmissionPrice::worth(const std::array<int32_t, 3>& change) const
@@ -44,8 +44,9 @@ namespace OpenRCT2
         return static_cast<int32_t>(divideRounded(result, 100));
     }
 
-    const RideAgeFactor& GetRideAgeFactor(const Ride& ride)
+    RideAgeFactor GetRideAgeFactor(const Ride& ride)
     {
+        // The summands are those of the official game.
         static constexpr auto kAgeTable = std::to_array<RideAgeFactor>({
             { 5, 1, 1, 30 },      // +30
             { 13, 1, 1, 10 },     // +10
@@ -62,7 +63,10 @@ namespace OpenRCT2
         const int32_t monthsOld = getGameState().cheats.disableRideValueAging ? 0 : ride.getAge();
         const auto isYounger = [monthsOld](const RideAgeFactor& row) { return monthsOld < row.months; };
         const auto found = std::find_if(kAgeTable.begin(), kAgeTable.end(), isYounger);
-        return found != kAgeTable.end() ? *found : kAgeTable.back();
+        auto result = found != kAgeTable.end() ? *found : kAgeTable.back();
+        if (gAutomaticRidePrices)
+            result.summand /= 2;
+        return result;
     }
 
     bool RideHasAutomaticPrice(const Ride& ride)
@@ -111,7 +115,7 @@ namespace OpenRCT2
             result.extras.push_back({ type, months, amount });
             result.total += amount;
         };
-        const auto& age = GetRideAgeFactor(ride);
+        const auto age = GetRideAgeFactor(ride);
         const int32_t months = getGameState().cheats.disableRideValueAging ? 0 : ride.getAge();
         add(AdmissionExtraType::age, months, divideRounded(result.total * age.multiplier, age.divisor) - result.total);
         add(AdmissionExtraType::newRide, months, divideRounded(age.summand * kAcceptedTimesWorth * percent, 100));

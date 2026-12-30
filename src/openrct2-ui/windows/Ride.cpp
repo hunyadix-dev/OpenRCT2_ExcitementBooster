@@ -7506,7 +7506,9 @@ namespace OpenRCT2::Ui::Windows
             }
             for (const auto& extra : admission.extras)
             {
-                const auto name = FormatStringID(GetAdmissionExtraLabel(extra), extra.months);
+                // The other extras are parts of amounts that hold the multiplier already.
+                const auto* mark = extra.type == AdmissionExtraType::newRide ? "*" : "";
+                const auto name = FormatStringID(GetAdmissionExtraLabel(extra), extra.months) + mark;
                 const auto amount = (extra.amount > 0 ? "+" : "") + FormatStringID(STR_CURRENCY2DP, extra.amount);
                 const bool isLess = extra.amount < 0;
                 drawRow(isLess ? statsBad(name) : name, {}, {}, {}, isLess ? statsBad(amount) : amount);

@@ -21,7 +21,7 @@ namespace OpenRCT2
     struct Ride;
 
     // How much of the most guests accept a ticket costs, in percent. Choosing a difficulty for a scenario comes later; until
-    // then every park plays as casual.
+    // then every park plays as normal.
     enum class PriceDifficulty : uint8_t
     {
         casual,
@@ -65,8 +65,8 @@ namespace OpenRCT2
     {
         int32_t months, multiplier, divisor, summand;
     };
-    // How the age changes what a ride is worth.
-    const RideAgeFactor& GetRideAgeFactor(const Ride& ride);
+    // How the age changes what a ride is worth. Being new is worth half as much as in the official game.
+    RideAgeFactor GetRideAgeFactor(const Ride& ride);
 
     // Only switched off to play back recordings from the official game, where players set the price.
     extern bool gAutomaticRidePrices;
