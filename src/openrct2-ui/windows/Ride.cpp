@@ -7,6 +7,9 @@
  * OpenRCT2 is licensed under the GNU General Public License version 3.
  *****************************************************************************/
 
+#include "SmoothArt.h"
+
+#include <algorithm>
 #include <cassert>
 #include <cmath>
 #include <iterator>
@@ -59,6 +62,7 @@
 #include <openrct2/localisation/Formatting.h>
 #include <openrct2/localisation/LocalisationService.h>
 #include <openrct2/network/Network.h>
+#include <openrct2/object/ClimateObject.h>
 #include <openrct2/object/MusicObject.h>
 #include <openrct2/object/ObjectLimits.h>
 #include <openrct2/object/ObjectManager.h>
@@ -70,6 +74,7 @@
 #include <openrct2/ride/RideRatings.h>
 #include <openrct2/ride/RideStats.h>
 #include <openrct2/ride/ShopItem.h>
+#include <openrct2/ride/ShopPricing.h>
 #include <openrct2/ride/TrackData.h>
 #include <openrct2/ride/TrackDesign.h>
 #include <openrct2/ride/TrackDesignRepository.h>
@@ -80,6 +85,7 @@
 #include <openrct2/windows/Intent.h>
 #include <openrct2/world/Map.h>
 #include <openrct2/world/Park.h>
+#include <openrct2/world/Weather.h>
 #include <openrct2/world/tile_element/EntranceElement.h>
 #include <openrct2/world/tile_element/TrackElement.h>
 #include <optional>
@@ -261,6 +267,10 @@ namespace OpenRCT2::Ui::Windows
         WIDX_SECONDARY_PRICE_INCREASE,
         WIDX_SECONDARY_PRICE_DECREASE,
         WIDX_SECONDARY_PRICE_SAME_THROUGHOUT_PARK,
+        WIDX_SHOP_HOT,
+        WIDX_SHOP_COLD,
+        WIDX_SHOP_RAIN,
+        WIDX_SHOP_PARTNERS, // one for each group
 
         WIDX_SHOW_GUESTS_THOUGHTS = 14,
         WIDX_SHOW_GUESTS_ON_RIDE,
@@ -293,6 +303,18 @@ namespace OpenRCT2::Ui::Windows
     static constexpr int32_t kPricePerPointRight = 252;
     static constexpr int32_t kPriceRight = 300;
     static constexpr int32_t kPriceOldHeight = 194;
+
+    // Price page of a shop: the locked prices, the income, how the profit is worked out, and the partner attractions.
+    static constexpr int32_t kShopWidth = 336;
+    static constexpr int32_t kShopPriceStride = 17;
+    static constexpr int32_t kShopPanelTop = 26;
+    static constexpr int32_t kShopPanelGap = 8;
+    static constexpr int32_t kShopRight = kShopWidth - 16;
+    static constexpr int32_t kShopColumnWidth = 60;
+    static constexpr int32_t kShopPartnerRowHeight = 25;
+    static constexpr int32_t kShopPictureSize = 18;
+    static constexpr int32_t kShopInfoMargin = 10;
+    static constexpr int32_t kShopMaxPartnerGroups = 3;
 
     static constexpr PaletteIndex kStatsPaper = static_cast<PaletteIndex>(255);   // white
     static constexpr PaletteIndex kStatsBad = static_cast<PaletteIndex>(65);      // (179, 79, 79)
@@ -486,7 +508,14 @@ namespace OpenRCT2::Ui::Windows
         Widgets::Checkbox         ({  5,  62}, {306, 13},                       WindowColour::secondary, STR_SAME_PRICE_THROUGHOUT_PARK, STR_SAME_PRICE_THROUGHOUT_PARK_TIP),
         makeWidget                ({ 19,  95}, {126, 14}, WidgetType::label,    WindowColour::secondary                                                            ),
         makeHoldableSpinnerWidgets({147,  94}, {162, 14}, WidgetType::spinner,  WindowColour::secondary, kStringIdEmpty                                            ), // NB: 3 widgets
-        Widgets::Checkbox         ({  5, 106}, {306, 13},                       WindowColour::secondary, STR_SAME_PRICE_THROUGHOUT_PARK, STR_SAME_PRICE_THROUGHOUT_PARK_TIP)
+        Widgets::Checkbox         ({  5, 106}, {306, 13},                       WindowColour::secondary, STR_SAME_PRICE_THROUGHOUT_PARK, STR_SAME_PRICE_THROUGHOUT_PARK_TIP),
+        // Without anything to see, for the tooltips of a shop's price page.
+        makeWidget                ({  0,   0}, {  1,  1}, WidgetType::label,    WindowColour::secondary                                                            ),
+        makeWidget                ({  0,   0}, {  1,  1}, WidgetType::label,    WindowColour::secondary                                                            ),
+        makeWidget                ({  0,   0}, {  1,  1}, WidgetType::label,    WindowColour::secondary                                                            ),
+        makeWidget                ({  0,   0}, {  1,  1}, WidgetType::label,    WindowColour::secondary                                                            ),
+        makeWidget                ({  0,   0}, {  1,  1}, WidgetType::label,    WindowColour::secondary                                                            ),
+        makeWidget                ({  0,   0}, {  1,  1}, WidgetType::label,    WindowColour::secondary                                                            )
     );
 
     // 0x009AE9C8
@@ -730,6 +759,32 @@ namespace OpenRCT2::Ui::Windows
         bool _lastAllowArbitraryRideTypeChanges = false;
 
         u8string _windowTitle{};
+        struct ShopRow
+        {
+            u8string name;
+            std::vector<u8string> amounts;
+            bool applies = true; // faint if not
+            bool isSum = false;
+            WidgetIndex tooltip = kWidgetIndexNull;
+        };
+
+        struct ShopPartnerRow
+        {
+            const ShopPartnerGroup* group;
+            std::vector<std::pair<const ShopPartnerAttraction*, bool>> attractions; // with whether it is near
+            bool isMet;
+        };
+
+        struct ShopPage
+        {
+            std::vector<ShopItem> items;
+            std::vector<ShopPrice> prices;
+            std::vector<ShopPartnerRow> partners;
+            std::vector<ShopRow> rows;
+        };
+
+        ShopPage _shopPage{};
+
         // Num trains, Tweak mode, track colour scheme, primary price
         u8string _spinnerCaption0{};
         // Cars per train, Lift hill speed, vehicle colour scheme, secondary price
@@ -1055,6 +1110,8 @@ namespace OpenRCT2::Ui::Windows
                     return VehicleTooltip(widgetIndex, fallback);
                 case WINDOW_RIDE_PAGE_GRAPHS:
                     return GraphsTooltip(widgetIndex, fallback);
+                case WINDOW_RIDE_PAGE_INCOME:
+                    return IncomeTooltip(widgetIndex, fallback);
             }
             return { fallback, {} };
         }
@@ -7036,15 +7093,24 @@ namespace OpenRCT2::Ui::Windows
             const auto& rtd = ride->getRideTypeDescriptor();
 
             auto& park = getGameState().park;
-            if (RideHasAutomaticPrice(*ride))
+            if (RideHasAutomaticPrice(*ride) || ShopHasAutomaticPrice(*ride))
                 return false;
 
             return Park::RidePricesUnlocked(park) || rtd.specialType == RtdSpecialType::toilet
                 || (rideEntry != nullptr && rideEntry->shop_item[0] != ShopItem::none);
         }
 
+        bool IncomeCanModifySecondaryPrice() const
+        {
+            const auto* ride = GetRide(rideId);
+            return ride != nullptr && !ShopHasAutomaticPrice(*ride);
+        }
+
         void IncomeIncreaseSecondaryPrice()
         {
+            if (!IncomeCanModifySecondaryPrice())
+                return;
+
             auto price = IncomeGetSecondaryPrice();
 
             if (price < kRideMaxPrice)
@@ -7055,6 +7121,9 @@ namespace OpenRCT2::Ui::Windows
 
         void IncomeDecreaseSecondaryPrice()
         {
+            if (!IncomeCanModifySecondaryPrice())
+                return;
+
             auto price = IncomeGetSecondaryPrice();
 
             if (price > 0.00_GBP)
@@ -7104,6 +7173,9 @@ namespace OpenRCT2::Ui::Windows
                     break;
                 case WIDX_SECONDARY_PRICE:
                 {
+                    if (!IncomeCanModifySecondaryPrice())
+                        return;
+
                     auto price64 = IncomeGetSecondaryPrice();
 
                     MoneyToString(price64, _moneyInputText, kMoneyStringMaxlength, true);
@@ -7121,6 +7193,12 @@ namespace OpenRCT2::Ui::Windows
         void IncomeResize()
         {
             const auto* ride = GetRide(rideId);
+            if (ride != nullptr && ShopHasAutomaticPrice(*ride))
+            {
+                const ScreenSize size = { kShopWidth, shopPageHeight() };
+                WindowSetResize(*this, size, size);
+                return;
+            }
             const auto newHeight = ride != nullptr && RideHasAutomaticPrice(*ride) ? IncomeLinesTop(*ride) + 58
                                                                                    : kPriceOldHeight;
             WindowSetResize(*this, { kMinimumWindowWidth, newHeight }, { kMinimumWindowWidth, newHeight });
@@ -7152,6 +7230,18 @@ namespace OpenRCT2::Ui::Windows
             invalidateWidget(WIDX_TAB_9);
 
             auto ride = GetRide(rideId);
+            // The weather and the attractions around a shop change without a notice.
+            if (ride != nullptr && ShopHasAutomaticPrice(*ride) && currentFrame % 16 == 0)
+                invalidate();
+            for (const auto& partners : _shopPage.partners)
+            {
+                for (const auto& [attraction, isNear] : partners.attractions)
+                {
+                    const auto canvas = UiTheme::contentPalette().canvas;
+                    if (!SmoothArt::BuildPanelPicture(attraction->object, kShopPictureSize, canvas, SmoothArt::Look::faded))
+                        SmoothArt::LoadAbsentPicture(attraction->object);
+                }
+            }
             if (ride != nullptr && ride->windowInvalidateFlags.has(RideInvalidateFlag::income))
             {
                 ride->windowInvalidateFlags.unset(RideInvalidateFlag::income);
@@ -7192,6 +7282,14 @@ namespace OpenRCT2::Ui::Windows
             auto rideEntry = ride->getRideEntry();
             if (rideEntry == nullptr)
                 return;
+
+            for (WidgetIndex i = WIDX_SHOP_HOT; i < WIDX_SHOP_PARTNERS + kShopMaxPartnerGroups; i++)
+                widgets[i].setHidden();
+            if (ShopHasAutomaticPrice(*ride))
+            {
+                prepareShopPage(*ride);
+                return;
+            }
 
             // Primary item
             setWidgetPressed(WIDX_PRIMARY_PRICE_SAME_THROUGHOUT_PARK, false);
@@ -7321,10 +7419,12 @@ namespace OpenRCT2::Ui::Windows
             return IncomeSecondaryTop(ride) + (hasSecondary ? 44 : 0);
         }
 
-        void drawPriceLock(RenderTarget& rt) const
+        // Takes the text field of a price, which its two buttons follow.
+        void drawPriceLock(RenderTarget& rt, WidgetIndex price) const
         {
-            const auto& widget = widgets[WIDX_PRIMARY_PRICE];
-            const auto pos = windowPos + ScreenCoordsXY{ widgets[WIDX_PRIMARY_PRICE_DECREASE].left - 14, widget.top + 3 };
+            const WidgetIndex increase = price + 1, decrease = price + 2;
+            const auto& widget = widgets[price];
+            const auto pos = windowPos + ScreenCoordsXY{ widgets[decrease].left - 14, widget.top + 3 };
             const auto colour = UiTheme::contentPalette().accentDeep;
             fillStats(rt, pos.x, pos.y + 4, pos.x + 6, pos.y + 8, colour);
             fillStats(rt, pos.x + 1, pos.y + 1, pos.x + 1, pos.y + 3, colour);
@@ -7333,7 +7433,7 @@ namespace OpenRCT2::Ui::Windows
 
             // The signs of the two buttons, faint because they do nothing.
             const auto palette = UiTheme::contentPalette();
-            for (const auto index : { WIDX_PRIMARY_PRICE_INCREASE, WIDX_PRIMARY_PRICE_DECREASE })
+            for (const auto index : { increase, decrease })
             {
                 const auto& button = widgets[index];
                 const int32_t x = windowPos.x + button.midX(), y = windowPos.y + button.midY();
@@ -7341,7 +7441,7 @@ namespace OpenRCT2::Ui::Windows
                     rt, windowPos.x + button.left + 1, windowPos.y + button.top + 1, windowPos.x + button.right - 1,
                     windowPos.y + button.bottom - 1, palette.canvas);
                 fillStats(rt, x - 2, y, x + 2, y, palette.muted);
-                if (index == WIDX_PRIMARY_PRICE_INCREASE)
+                if (index == increase)
                     fillStats(rt, x, y - 2, x, y + 2, palette.muted);
             }
         }
@@ -7357,7 +7457,7 @@ namespace OpenRCT2::Ui::Windows
             drawText(
                 rt, { valueLeft, windowPos.y + widget.top + 1 },
                 price == 0 ? FormatStringID(STR_FREE) : FormatStringID(STR_CURRENCY2DP, price), ink);
-            drawPriceLock(rt);
+            drawPriceLock(rt, WIDX_PRIMARY_PRICE);
 
             const int32_t pageTop = windowPos.y + widgets[WIDX_PAGE_BACKGROUND].top;
             if (RideIsFree(ride) || !RideHasRatings(ride))
@@ -7419,6 +7519,380 @@ namespace OpenRCT2::Ui::Windows
                 statsText(TextAlignment::right));
         }
 
+        // ---- The price page of a shop ----
+
+        static ShopPage getShopPage(const Ride& ride)
+        {
+            ShopPage shop;
+            shop.items = ShopGetItems(ride);
+            const auto partners = ShopGetPartners(ride);
+            const auto partnerAmount = ShopGetPartnerAmount(partners);
+            for (const auto& group : partners)
+            {
+                ShopPartnerRow row{ group.group, {}, group.isMet() };
+                for (size_t i = 0; i < group.isNear.size(); i++)
+                    row.attractions.emplace_back(&group.group->attractions[i], group.isNear[i]);
+                if (shop.partners.size() < kShopMaxPartnerGroups)
+                    shop.partners.push_back(std::move(row));
+            }
+            for (const auto item : shop.items)
+                shop.prices.push_back(ShopCalculatePrice(item, partnerAmount));
+            if (shop.prices.empty())
+                return shop;
+
+            const auto money = [](money64 amount) { return FormatStringID(STR_CURRENCY2DP, amount); };
+            const auto change = [&money](money64 amount) { return (amount > 0 ? "+" : "") + money(amount); };
+            const auto add = [&shop](StringId name, auto&& amountOf) -> ShopRow& {
+                ShopRow row{ FormatStringID(name), {} };
+                for (const auto& price : shop.prices)
+                    row.amounts.push_back(amountOf(price));
+                return shop.rows.emplace_back(std::move(row));
+            };
+            // Weather that changes none of the prices is left out.
+            const auto addWeather = [&](money64 ShopPrice::* amount, bool applies, WidgetIndex tooltip, StringId premium,
+                                        StringId discount, StringId neither) {
+                const auto isMore = [amount](const ShopPrice& price) { return price.*amount > 0; };
+                const auto isLess = [amount](const ShopPrice& price) { return price.*amount < 0; };
+                const bool anyMore = std::any_of(shop.prices.begin(), shop.prices.end(), isMore);
+                const bool anyLess = std::any_of(shop.prices.begin(), shop.prices.end(), isLess);
+                if (!anyMore && !anyLess)
+                    return;
+                auto& row = add(anyMore && anyLess ? neither : (anyMore ? premium : discount), [&](const ShopPrice& price) {
+                    return price.*amount == 0 ? u8string() : change(price.*amount);
+                });
+                row.applies = applies;
+                row.tooltip = tooltip;
+            };
+
+            const auto& now = shop.prices.front();
+            add(STR_SHOP_PRICE_BASE, [&](const ShopPrice& price) { return money(price.base); });
+            addWeather(
+                &ShopPrice::hot, now.isHot, WIDX_SHOP_HOT, STR_SHOP_PRICE_HOT_PREMIUM, STR_SHOP_PRICE_HOT_DISCOUNT,
+                STR_SHOP_PRICE_HOT);
+            addWeather(
+                &ShopPrice::cold, now.isCold, WIDX_SHOP_COLD, STR_SHOP_PRICE_COLD_PREMIUM, STR_SHOP_PRICE_COLD_DISCOUNT,
+                STR_SHOP_PRICE_COLD);
+            addWeather(
+                &ShopPrice::rain, now.isRaining, WIDX_SHOP_RAIN, STR_SHOP_PRICE_RAIN, STR_SHOP_PRICE_RAIN, STR_SHOP_PRICE_RAIN);
+            if (!shop.partners.empty())
+            {
+                add(STR_SHOP_PRICE_PARTNERS, [&](const ShopPrice& price) {
+                    return change(price.partners);
+                }).applies = partnerAmount != 0;
+            }
+            add(STR_SHOP_PRICE_COST, [&](const ShopPrice& price) { return money(-price.cost); });
+            add(STR_SHOP_PRICE_MAX_PROFIT, [&](const ShopPrice& price) { return money(price.maxProfit); }).isSum = true;
+            const int32_t percent = kPriceDifficultyPercent[static_cast<size_t>(GetPriceDifficulty())];
+            add(STR_SHOP_PRICE_DIFFICULTY,
+                [percent](const ShopPrice&) { return FormatStringID(STR_SHOP_PRICE_MULTIPLIER, percent); });
+            add(STR_SHOP_PRICE_PROFIT, [&](const ShopPrice& price) { return money(price.profit); }).isSum = true;
+            return shop;
+        }
+
+        // Heights count from the top of the window.
+        int32_t shopIncomeTop() const
+        {
+            return widgets[WIDX_PAGE_BACKGROUND].top + kShopPanelTop
+                + std::max<int32_t>(static_cast<int32_t>(_shopPage.items.size()) - 1, 0) * kShopPriceStride;
+        }
+
+        static constexpr int32_t kShopIncomeHeight = 4 * kStatsRowHeight + 6;
+
+        int32_t shopBreakdownTop() const
+        {
+            return shopIncomeTop() + kShopIncomeHeight + kShopPanelGap;
+        }
+
+        int32_t shopBreakdownHeight() const
+        {
+            return 1 + kStatsRowHeight + 2 + static_cast<int32_t>(_shopPage.rows.size()) * kStatsRowHeight + 4;
+        }
+
+        int32_t shopRowTop(size_t row) const
+        {
+            return shopBreakdownTop() + 1 + kStatsRowHeight + 2 + static_cast<int32_t>(row) * kStatsRowHeight;
+        }
+
+        int32_t shopPartnersTop() const
+        {
+            return shopBreakdownTop() + shopBreakdownHeight() + 3;
+        }
+
+        int32_t shopPartnerRowTop(size_t row) const
+        {
+            return shopPartnersTop() + kStatsRowHeight + 1 + static_cast<int32_t>(row) * kShopPartnerRowHeight;
+        }
+
+        // Where something of this height starts in the row, to have the same middle as the names (of their capitals).
+        static constexpr int32_t shopPartnerCentred(int32_t size)
+        {
+            return (kShopPartnerRowHeight + 1 - size) / 2;
+        }
+
+        int32_t shopPageHeight() const
+        {
+            const auto groups = _shopPage.partners.size();
+            return groups == 0 ? shopBreakdownTop() + shopBreakdownHeight() + 8 : shopPartnerRowTop(groups) + 5;
+        }
+
+        // Goes along the names of a group: what stands before each, whether it is near, its name, its left end. Returns where
+        // the last one ends.
+        template<typename TDraw>
+        static int32_t layoutShopPartners(const ShopPartnerRow& partners, TDraw&& draw)
+        {
+            const auto& attractions = partners.attractions;
+            int32_t x = kStatsPanelLeft + 2 + SmoothArt::kTickBoxSize + 7;
+            for (size_t i = 0; i < attractions.size(); i++)
+            {
+                u8string separator;
+                if (i > 0)
+                    separator = i + 1 < attractions.size() ? u8string(", ") : " " + FormatStringID(STR_OR) + " ";
+                const auto font = attractions[i].second ? FontStyle::medium : FontStyle::small;
+                const auto name = shopPartnerName(*attractions[i].first);
+                const int32_t separatorWidth = separator.empty() ? 0 : getStringWidth(separator, FontStyle::small);
+                draw(i, x, separator, x + separatorWidth, name, font);
+                x += separatorWidth + kShopPictureSize + 4 + getStringWidth(name, font);
+            }
+            return x;
+        }
+
+        static u8string shopPartnerName(const ShopPartnerAttraction& attraction)
+        {
+            auto& objectManager = GetContext()->GetObjectManager();
+            const auto entryIndex = objectManager.GetLoadedObjectEntryIndex(attraction.object);
+            const auto* entry = entryIndex == kObjectEntryIndexNull ? nullptr : GetRideEntryByIndex(entryIndex);
+            return FormatStringID(GetRideNaming(attraction.rideType, entry).Name);
+        }
+
+        void prepareShopPage(const Ride& ride)
+        {
+            _shopPage = getShopPage(ride);
+            const auto& shop = _shopPage;
+
+            const auto preparePrice = [&](WidgetIndex label, size_t item) {
+                const WidgetIndex price = label + 1, increase = label + 2, decrease = label + 3, samePrice = label + 4;
+                const bool isSold = item < shop.items.size();
+                const int32_t down = _incomeWidgets[WIDX_PRIMARY_PRICE_LABEL].top - _incomeWidgets[label].top
+                    + static_cast<int32_t>(item) * kShopPriceStride;
+                const int32_t aside = kShopWidth - kMinimumWindowWidth;
+                for (const auto i : { label, price, increase, decrease })
+                {
+                    widgets[i].setVisible(isSold);
+                    widgets[i].top = _incomeWidgets[i].top + down;
+                    widgets[i].bottom = _incomeWidgets[i].bottom + down;
+                    widgets[i].tooltip = STR_ERR_SHOP_PRICE_AUTOMATIC;
+                    setWidgetDisabled(i, i != label);
+                }
+                widgets[price].right = _incomeWidgets[price].right + aside;
+                for (const auto i : { increase, decrease })
+                {
+                    widgets[i].left = _incomeWidgets[i].left + aside;
+                    widgets[i].right = _incomeWidgets[i].right + aside;
+                }
+                // Drawn by the page, as a locked price is no less readable.
+                widgets[price].setString("");
+                widgets[samePrice].setHidden();
+                if (isSold)
+                    widgets[label].text = GetShopItemDescriptor(shop.items[item]).Naming.PriceLabel;
+            };
+            preparePrice(WIDX_PRIMARY_PRICE_LABEL, 0);
+            preparePrice(WIDX_SECONDARY_PRICE_LABEL, 1);
+
+            const auto place = [this](WidgetIndex index, int32_t left, int32_t top, int32_t right, int32_t bottom) {
+                auto& widget = widgets[index];
+                widget.left = left;
+                widget.top = top;
+                widget.right = right;
+                widget.bottom = bottom;
+                widget.setVisible();
+                widget.flags.set(WidgetFlag::hasInstantTooltip);
+            };
+            for (size_t i = 0; i < shop.rows.size(); i++)
+            {
+                if (shop.rows[i].tooltip != kWidgetIndexNull)
+                    place(shop.rows[i].tooltip, kStatsLeft, shopRowTop(i), kShopRight, shopRowTop(i) + kStatsRowHeight - 2);
+            }
+            for (size_t i = 0; i < shop.partners.size(); i++)
+            {
+                const int32_t end = layoutShopPartners(shop.partners[i], [](auto&&...) {});
+                const int32_t top = shopPartnerRowTop(i) + shopPartnerCentred(SmoothArt::kInfoIconSize);
+                // A little larger than the icon, to be easy to hit.
+                place(
+                    static_cast<WidgetIndex>(WIDX_SHOP_PARTNERS + i), end + kShopInfoMargin - 3, top - 3,
+                    end + kShopInfoMargin + SmoothArt::kInfoIconSize + 2, top + SmoothArt::kInfoIconSize + 2);
+            }
+            IncomeResize();
+            WindowAlignTabs(this, WIDX_TAB_1, WIDX_TAB_10);
+        }
+
+        StringWithArgs IncomeTooltip(WidgetIndex widgetIndex, StringId fallback) const
+        {
+            if (widgetIndex == WIDX_SHOP_RAIN)
+                return { STR_SHOP_PRICE_RAIN_TIP, {} };
+            if (widgetIndex == WIDX_SHOP_HOT || widgetIndex == WIDX_SHOP_COLD)
+            {
+                const auto* climate = GetContext()->GetObjectManager().GetLoadedObject<ClimateObject>(0);
+                if (climate == nullptr)
+                    return { kStringIdNone, {} };
+                const bool isHot = widgetIndex == WIDX_SHOP_HOT;
+                const bool isFahrenheit = Config::Get().general.temperatureFormat == TemperatureUnit::fahrenheit;
+                const auto& thresholds = climate->getItemThresholds();
+                const int32_t celsius = isHot ? thresholds.warm : thresholds.cold;
+                auto ft = Formatter();
+                ft.Add<int16_t>(isFahrenheit ? Weather::celsiusToFahrenheit(celsius) : celsius);
+                if (isHot)
+                    return { isFahrenheit ? STR_SHOP_PRICE_HOT_FAHRENHEIT : STR_SHOP_PRICE_HOT_CELSIUS, ft };
+                return { isFahrenheit ? STR_SHOP_PRICE_COLD_FAHRENHEIT : STR_SHOP_PRICE_COLD_CELSIUS, ft };
+            }
+            const auto group = static_cast<size_t>(widgetIndex - WIDX_SHOP_PARTNERS);
+            if (widgetIndex >= WIDX_SHOP_PARTNERS && group < _shopPage.partners.size())
+                return { _shopPage.partners[group].group->reason, {} };
+            return { fallback, {} };
+        }
+
+        void drawShopPrice(RenderTarget& rt, WidgetIndex index, money64 price) const
+        {
+            const auto& widget = widgets[index];
+            drawText(
+                rt, windowPos + ScreenCoordsXY{ widget.left + 3, widget.top + 1 },
+                price == 0 ? FormatStringID(STR_FREE) : FormatStringID(STR_CURRENCY2DP, price),
+                { ColourWithFlags{ Drawing::Colour::black } });
+            drawPriceLock(rt, index);
+        }
+
+        void drawShopIncome(RenderTarget& rt, const Ride& ride) const
+        {
+            const int32_t left = windowPos.x + kStatsLeft, right = windowPos.x + kShopRight;
+            int32_t y = windowPos.y + shopIncomeTop();
+            drawStatsPanel(rt, kStatsPanelLeft, y, kShopWidth - 8, y + kShopIncomeHeight - 1);
+            y += 2;
+
+            const auto drawRow = [&](StringId name, StringId format, money64 amount) {
+                const auto text = amount == kMoney64Undefined ? u8string("?") : FormatStringID(format, amount);
+                drawText(rt, { left, y + 3 }, FormatStringID(name), statsText());
+                drawText(rt, { right, y + 3 }, text, statsText(TextAlignment::right));
+                y += kStatsRowHeight;
+                if (name != STR_RIDE_LIST_TOTAL_PROFIT)
+                    fillStats(rt, left, y - 1, right - 1, y - 1, UiTheme::contentPalette().hairline);
+            };
+            drawRow(STR_RIDE_LIST_INCOME, STR_SHOP_PRICE_PER_HOUR, ride.incomePerHour);
+            drawRow(
+                STR_RIDE_LIST_RUNNING_COST, STR_SHOP_PRICE_PER_HOUR,
+                ride.upkeepCost == kMoney64Undefined ? kMoney64Undefined : ride.upkeepCost * 16);
+            drawRow(STR_PROFIT, STR_SHOP_PRICE_PER_HOUR, ride.profit);
+            drawRow(STR_RIDE_LIST_TOTAL_PROFIT, STR_CURRENCY2DP, ride.totalProfit);
+        }
+
+        void drawShopBreakdown(RenderTarget& rt) const
+        {
+            const auto palette = UiTheme::contentPalette();
+            const auto& shop = _shopPage;
+            const int32_t left = windowPos.x + kStatsLeft, right = windowPos.x + kShopRight;
+            const int32_t top = windowPos.y + shopBreakdownTop();
+            drawStatsPanel(rt, kStatsPanelLeft, top, kShopWidth - 8, top + shopBreakdownHeight() - 1);
+
+            const auto columnRight = [&](size_t column) {
+                return right - static_cast<int32_t>(shop.items.size() - 1 - column) * kShopColumnWidth;
+            };
+            drawText(rt, { left, top + 4 }, statsSoft(FormatStringID(STR_SHOP_PRICE_BREAKDOWN)), statsText());
+            if (shop.items.size() > 1)
+            {
+                for (size_t i = 0; i < shop.items.size(); i++)
+                {
+                    const auto name = FormatStringID(GetShopItemDescriptor(shop.items[i]).Naming.Singular);
+                    drawText(rt, { columnRight(i), top + 4 }, statsSoft(name), statsText(TextAlignment::right));
+                }
+            }
+            fillStats(rt, left, top + 1 + kStatsRowHeight, right - 1, top + 1 + kStatsRowHeight, palette.accentDeep);
+
+            for (size_t i = 0; i < shop.rows.size(); i++)
+            {
+                const auto& row = shop.rows[i];
+                const int32_t y = windowPos.y + shopRowTop(i);
+                const auto shown = [&row](const u8string& text) { return row.applies ? text : statsSoft(text); };
+                auto paint = statsText();
+                if (row.isSum)
+                    paint.fontStyle = FontStyle::medium;
+                drawText(rt, { left, y + 3 }, shown(row.name), paint);
+                paint.alignment = TextAlignment::right;
+                for (size_t column = 0; column < row.amounts.size(); column++)
+                    drawText(rt, { columnRight(column), y + 3 }, shown(row.amounts[column]), paint);
+                if (i + 1 < shop.rows.size())
+                {
+                    const auto colour = shop.rows[i + 1].isSum ? palette.accentDeep : palette.hairline;
+                    fillStats(rt, left, y + kStatsRowHeight - 1, right - 1, y + kStatsRowHeight - 1, colour);
+                }
+            }
+        }
+
+        void drawShopPartners(RenderTarget& rt) const
+        {
+            const auto palette = UiTheme::contentPalette();
+            const auto& shop = _shopPage;
+            const int32_t left = windowPos.x + kStatsPanelLeft + 2, right = windowPos.x + kShopWidth - 10;
+            const int32_t top = windowPos.y + shopPartnersTop();
+            drawText(rt, { left, top + 3 }, FormatStringID(STR_SHOP_PRICE_PARTNERS_WITHIN, kShopPartnerDistance), statsText());
+            fillStats(rt, left, top + kStatsRowHeight, right, top + kStatsRowHeight, palette.accentDeep);
+
+            for (size_t i = 0; i < shop.partners.size(); i++)
+            {
+                const auto& partners = shop.partners[i];
+                const bool isMet = partners.isMet;
+                const int32_t y = windowPos.y + shopPartnerRowTop(i);
+                const auto centred = [y](int32_t size) { return y + shopPartnerCentred(size); };
+                // The smaller letters sit a pixel higher in their line.
+                const auto textTop = [y](FontStyle font) {
+                    return y + (kShopPartnerRowHeight - 11) / 2 + (font == FontStyle::small ? 1 : 0);
+                };
+                SmoothArt::DrawTickBox(rt, left, centred(SmoothArt::kTickBoxSize), isMet, kStatsPaper);
+                const int32_t end = layoutShopPartners(
+                    partners,
+                    [&](size_t index, int32_t separatorLeft, const u8string& separator, int32_t nameLeft, const u8string& name,
+                        FontStyle font) {
+                        const auto& [attraction, isNear] = partners.attractions[index];
+                        if (!separator.empty())
+                            drawText(
+                                rt, { windowPos.x + separatorLeft, textTop(FontStyle::small) }, statsSoft(separator),
+                                statsText());
+                        const auto look = isNear ? SmoothArt::Look::normal : SmoothArt::Look::faded;
+                        auto picture = SmoothArt::BuildPanelPicture(attraction->object, kShopPictureSize, palette.canvas, look);
+                        if (!picture)
+                            picture = SmoothArt::AbsentPicture(attraction->object, kShopPictureSize, palette.canvas, look);
+                        if (picture)
+                            GfxDrawSprite(rt, *picture, { windowPos.x + nameLeft, centred(kShopPictureSize) });
+                        auto paint = statsText();
+                        paint.fontStyle = font;
+                        drawText(
+                            rt, { windowPos.x + nameLeft + kShopPictureSize + 4, textTop(font) },
+                            isNear ? name : statsSoft(name), paint);
+                    });
+                GfxDrawSprite(
+                    rt, SmoothArt::InfoIcon(palette.canvas),
+                    { windowPos.x + end + kShopInfoMargin, centred(SmoothArt::kInfoIconSize) });
+
+                auto paint = statsText(TextAlignment::right);
+                if (isMet)
+                    paint.fontStyle = FontStyle::medium;
+                const auto amount = "+" + FormatStringID(STR_CURRENCY2DP, partners.group->amount);
+                drawText(rt, { right, textTop(paint.fontStyle) }, isMet ? amount : statsSoft(amount), paint);
+                if (i + 1 < shop.partners.size())
+                    fillStats(rt, left, y + kShopPartnerRowHeight - 1, right, y + kShopPartnerRowHeight - 1, palette.hairline);
+            }
+        }
+
+        void drawShopPage(RenderTarget& rt, const Ride& ride) const
+        {
+            const UiTheme::ScopedExactFills exactFills;
+            const bool isFree = getGameState().park.flags.has(ParkFlag::noMoney);
+            constexpr std::array<WidgetIndex, 2> kPriceWidgets = { WIDX_PRIMARY_PRICE, WIDX_SECONDARY_PRICE };
+            for (size_t i = 0; i < std::min(_shopPage.prices.size(), kPriceWidgets.size()); i++)
+                drawShopPrice(rt, kPriceWidgets[i], isFree ? 0 : _shopPage.prices[i].total);
+            drawShopIncome(rt, ride);
+            drawShopBreakdown(rt);
+            if (!_shopPage.partners.empty())
+                drawShopPartners(rt);
+        }
+
         void IncomeOnDraw(RenderTarget& rt)
         {
             StringId stringId;
@@ -7435,6 +7909,12 @@ namespace OpenRCT2::Ui::Windows
             auto rideEntry = ride->getRideEntry();
             if (rideEntry == nullptr)
                 return;
+
+            if (ShopHasAutomaticPrice(*ride))
+            {
+                drawShopPage(rt, *ride);
+                return;
+            }
 
             auto screenCoords = windowPos
                 + ScreenCoordsXY{ widgets[WIDX_PAGE_BACKGROUND].left + 4, widgets[WIDX_PAGE_BACKGROUND].top + 33 };

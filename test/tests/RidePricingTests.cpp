@@ -223,23 +223,13 @@ TEST_F(RidePricingTests, the_game_sets_the_price)
     RideUpdateAdmissionPrices(gameState);
     EXPECT_EQ(RideGetPrice(ride), 10.10_GBP);
 
-    // Players cannot change it, but they can that of a photo or in a shop.
+    // Players cannot change it, but they can that of a photo.
     EXPECT_EQ(
         GameActions::RideSetPriceAction(ride.id, 1.00_GBP, true).Query(gameState, gameState.park).error,
         GameActions::Status::disallowed);
     EXPECT_EQ(
         GameActions::RideSetPriceAction(ride.id, 1.00_GBP, false).Query(gameState, gameState.park).error,
         GameActions::Status::ok);
-    for (const auto& other : RideManager(gameState))
-    {
-        if (!other.isRide())
-        {
-            EXPECT_EQ(
-                GameActions::RideSetPriceAction(other.id, 1.00_GBP, true).Query(gameState, gameState.park).error,
-                GameActions::Status::ok);
-        }
-    }
-
     // Free until it has been tested.
     ride.ratings.setNull();
     RideUpdateAdmissionPrices(gameState);

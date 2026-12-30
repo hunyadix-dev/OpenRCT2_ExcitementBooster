@@ -16,6 +16,7 @@
 #include <openrct2/drawing/Drawing.String.h>
 #include <openrct2/drawing/Font.h>
 #include <openrct2/drawing/Rectangle.h>
+#include <openrct2/drawing/UiTheme.h>
 #include <openrct2/localisation/Formatter.h>
 #include <openrct2/localisation/Formatting.h>
 #include <openrct2/localisation/StringWithArgs.h>
@@ -112,22 +113,12 @@ namespace OpenRCT2::Ui::Windows
             int32_t right = windowPos.x + width - 1;
             int32_t bottom = windowPos.y + height - 1;
 
-            // Background
-            Rectangle::filter(rt, { { left + 1, top + 1 }, { right - 1, bottom - 1 } }, FilterPaletteID::palette45);
-            Rectangle::filter(
-                rt, { { left + 1, top + 1 }, { right - 1, bottom - 1 } }, FilterPaletteID::paletteGlassLightOrange);
-
-            // Sides
-            Rectangle::filter(rt, { { left + 0, top + 2 }, { left + 0, bottom - 2 } }, FilterPaletteID::paletteDarken3);
-            Rectangle::filter(rt, { { right + 0, top + 2 }, { right + 0, bottom - 2 } }, FilterPaletteID::paletteDarken3);
-            Rectangle::filter(rt, { { left + 2, bottom + 0 }, { right - 2, bottom + 0 } }, FilterPaletteID::paletteDarken3);
-            Rectangle::filter(rt, { { left + 2, top + 0 }, { right - 2, top + 0 } }, FilterPaletteID::paletteDarken3);
-
-            // Corners
-            Rectangle::filterPixel(rt, { left + 1, top + 1 }, FilterPaletteID::paletteDarken3);
-            Rectangle::filterPixel(rt, { right - 1, top + 1 }, FilterPaletteID::paletteDarken3);
-            Rectangle::filterPixel(rt, { left + 1, bottom - 1 }, FilterPaletteID::paletteDarken3);
-            Rectangle::filterPixel(rt, { right - 1, bottom - 1 }, FilterPaletteID::paletteDarken3);
+            // Solid, as nothing of a see-through one is left on white panels. The corners stay open.
+            const UiTheme::ScopedExactFills exactFills;
+            const auto palette = UiTheme::contentPalette();
+            Rectangle::fill(rt, { { left + 1, top }, { right - 1, bottom } }, palette.accentDeep);
+            Rectangle::fill(rt, { { left, top + 1 }, { right, bottom - 1 } }, palette.accentDeep);
+            Rectangle::fill(rt, { { left + 1, top + 1 }, { right - 1, bottom - 1 } }, palette.canvas);
 
             // Text
             left = windowPos.x + ((width + 1) / 2) - 1;

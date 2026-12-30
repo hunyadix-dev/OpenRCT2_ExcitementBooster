@@ -1863,6 +1863,10 @@ enum : StringId
     STR_RIDE_STATS_SWINGS = 8166,
     STR_RIDE_STATS_TIME_LIMIT = 8167,
 
+    // Prices in shops
+    STR_ERR_SHOP_PRICE_AUTOMATIC = 7100,
+    STR_SHOP_PARTNERS_POPCORN_SHOWS = 7130,
+
     // Have to include resource strings (from scenarios and objects) for the time being now that language is partially working
     /* MAX_STR_COUNT = 32768 */ // MAX_STR_COUNT - upper limit for number of strings, not the current count strings
 };

@@ -1521,7 +1521,13 @@ namespace OpenRCT2
     {
         if (gTooltipWidget.windowClassification == WindowClass::null)
         {
-            if (gTooltipCursor == screenCoords)
+            const bool isInstant = w != nullptr && widgetIndex != kWidgetIndexNull && widgetIsVisible(*w, widgetIndex)
+                && w->widgets[widgetIndex].flags.has(WidgetFlag::hasInstantTooltip);
+            if (isInstant)
+            {
+                WindowTooltipOpen(w, widgetIndex, screenCoords);
+            }
+            else if (gTooltipCursor == screenCoords)
             {
                 if (gCurrentRealTimeTicks >= _tooltipNotShownTimeout && w != nullptr && widgetIndex != kWidgetIndexNull
                     && widgetIsVisible(*w, widgetIndex))

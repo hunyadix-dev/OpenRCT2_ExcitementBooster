@@ -69,6 +69,7 @@ namespace OpenRCT2
         tooltipIsString = 4,
         isHidden = 5,
         isHoldable = 6,
+        hasInstantTooltip = 7, // shown as soon as the mouse is over it
     };
     using WidgetFlags = FlagHolder<uint8_t, WidgetFlag>;
 

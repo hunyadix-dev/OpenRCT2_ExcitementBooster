@@ -3882,6 +3882,30 @@ STR_7096    :Default group for new players:
 STR_7097    :Open the research window to research more rides and scenery, set priorities and set funding.
 STR_7098    :Set priorities for research & development
 STR_7099    :Set funding for research & development
+STR_7100    :The price is worked out from what guests are willing to pay
+STR_7101    :Profit breakdown
+STR_7102    :Base price
+STR_7103    :Hot weather premium
+STR_7104    :Hot weather discount
+STR_7105    :Hot weather
+STR_7106    :Cold weather premium
+STR_7107    :Cold weather discount
+STR_7108    :Cold weather
+STR_7109    :Rainy day premium
+STR_7110    :Partner attractions
+STR_7111    :Cost of one item
+STR_7112    :Maximum profit
+STR_7113    :Difficulty multiplier
+STR_7114    :× {COMMA2DP32}
+STR_7115    :Profit per item
+STR_7116    :Partner attractions, within {COMMA32} tiles:
+STR_7117    :At {COMMA16}°C or more
+STR_7118    :At {COMMA16}°F or more
+STR_7119    :At {COMMA16}°C or less
+STR_7120    :At {COMMA16}°F or less
+STR_7121    :While it is raining or snowing heavily
+STR_7122    :{CURRENCY2DP} per hour
+STR_7130    :Guests like to munch on popcorn while watching something exciting.
 STR_7940    :Research tree
 STR_7941    :Transport
 STR_7942    :Coasters

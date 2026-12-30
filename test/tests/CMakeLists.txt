@@ -29,6 +29,7 @@ set(test_files
    "${CMAKE_CURRENT_SOURCE_DIR}/ResearchTreeTests.cpp"
    "${CMAKE_CURRENT_SOURCE_DIR}/MarketingOpportunityTests.cpp"
    "${CMAKE_CURRENT_SOURCE_DIR}/RidePricingTests.cpp"
+   "${CMAKE_CURRENT_SOURCE_DIR}/ShopPricingTests.cpp"
    "${CMAKE_CURRENT_SOURCE_DIR}/RideRatings.cpp"
    "${CMAKE_CURRENT_SOURCE_DIR}/EntityImportTests.cpp"
    "${CMAKE_CURRENT_SOURCE_DIR}/S6ImportExportTests.cpp"

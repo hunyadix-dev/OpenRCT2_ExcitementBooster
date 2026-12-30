@@ -1221,16 +1221,7 @@ namespace OpenRCT2::Ui::Windows
 
         static void drawOpportunityTick(RenderTarget& rt, int32_t left, int32_t top, bool met)
         {
-            const auto palette = UiTheme::contentPalette();
-            drawOpportunityRect(rt, left, top, left + 10, top + 10, palette.accentDeep);
-            drawOpportunityRect(rt, left + 1, top + 1, left + 9, top + 9, met ? palette.accent : kOpportunityPaper);
-            if (!met)
-                return;
-            for (int32_t i = 0; i < 2; i++)
-            {
-                GfxDrawLine(rt, { { left + 2, top + 4 + i }, { left + 4, top + 6 + i } }, palette.ink);
-                GfxDrawLine(rt, { { left + 4, top + 6 + i }, { left + 8, top + 2 + i } }, palette.ink);
-            }
+            SmoothArt::DrawTickBox(rt, left, top, met, kOpportunityPaper);
         }
 
         static void drawOpportunityPictures(RenderTarget& rt, const std::vector<ImageId>& pictures, int32_t right, int32_t top)

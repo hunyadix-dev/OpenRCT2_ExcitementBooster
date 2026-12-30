@@ -19,12 +19,16 @@
 #include <openrct2/drawing/Drawing.Sprite.h>
 #include <openrct2/drawing/Drawing.h>
 #include <openrct2/drawing/Image.h>
+#include <openrct2/drawing/Line.h>
 #include <openrct2/drawing/Palette.h>
+#include <openrct2/drawing/Rectangle.h>
 #include <openrct2/drawing/RenderTarget.h>
+#include <openrct2/drawing/UiTheme.h>
 #include <openrct2/management/Research.h>
 #include <openrct2/management/ResearchTreeLayout.h>
 #include <openrct2/object/ObjectList.h>
 #include <openrct2/object/ObjectManager.h>
+#include <openrct2/object/ObjectRepository.h>
 #include <openrct2/object/RideObject.h>
 #include <optional>
 #include <string>
@@ -270,11 +274,12 @@ namespace OpenRCT2::Ui::Windows::SmoothArt
 
     // The build panel's picture of a ride or stall, by the object that stands for it in the research trees; of the
     // vehicles the park has for it, the first. Nothing when the park does not have it.
-    inline std::optional<ImageId> BuildPanelPicture(std::string_view faceObject, int32_t size, PaletteIndex background)
+    inline std::optional<ImageId> BuildPanelPicture(
+        std::string_view faceObject, int32_t size, PaletteIndex background, Look look = Look::normal)
     {
         const auto slot = ResearchLayoutFindSlot(OpenRCT2::Research::EntryType::ride, kRideTypeNull, faceObject);
         const auto key = "build-panel-" + std::string(faceObject);
-        if (const auto found = Find(PictureKey(key, size, Look::normal, background)))
+        if (const auto found = Find(PictureKey(key, size, look, background)))
             return found;
         auto& objectManager = GetContext()->GetObjectManager();
         for (size_t i = 0; i < getObjectEntryGroupCount(ObjectType::ride); i++)
@@ -287,8 +292,87 @@ namespace OpenRCT2::Ui::Windows::SmoothArt
                 continue;
             const auto image = object->GetPreviewImage(rideType);
             if (image != kImageIndexUndefined)
-                return Picture(RidePreview(key, image), size, Look::normal, background);
+                return Picture(RidePreview(key, image), size, look, background);
         }
         return std::nullopt;
+    }
+
+    // Of rides the park does not have, by object. Their objects are not loaded, so LoadAbsentPicture loads each once, for a
+    // moment, to copy its picture. Not to be called while drawing.
+    inline std::map<std::string, Source, std::less<>> _absentRides;
+
+    inline void LoadAbsentPicture(std::string_view faceObject)
+    {
+        if (_absentRides.contains(faceObject))
+            return;
+        auto& source = _absentRides[std::string(faceObject)];
+        auto& repository = GetContext()->GetObjectRepository();
+        const auto* item = repository.FindObject(faceObject);
+        auto object = item == nullptr || item->Type != ObjectType::ride ? nullptr : repository.LoadObject(item, true);
+        if (object == nullptr)
+            return;
+        object->Load();
+        auto& ride = static_cast<RideObject&>(*object);
+        const auto image = ride.GetPreviewImage(ride.GetEntry().GetFirstNonNullRideType());
+        if (image != kImageIndexUndefined)
+            source = RidePreview("absent-" + std::string(faceObject), image);
+        object->Unload();
+    }
+
+    inline std::optional<ImageId> AbsentPicture(std::string_view faceObject, int32_t size, PaletteIndex background, Look look)
+    {
+        const auto found = _absentRides.find(faceObject);
+        if (found == _absentRides.end() || found->second.size == 0)
+            return std::nullopt;
+        return Picture(found->second, size, look, background);
+    }
+
+    inline constexpr int32_t kInfoIconSize = 9;
+
+    // A white i in a blue circle, for more to read under the mouse.
+    inline ImageId InfoIcon(PaletteIndex background)
+    {
+        const auto key = "info-icon/" + std::to_string(EnumValue(background));
+        if (const auto found = Find(key))
+            return *found;
+        constexpr Rgb kBlue = { 43, 108, 184 };
+        constexpr int32_t kSamples = 8, kMiddle = kInfoIconSize / 2;
+        std::vector<PaletteIndex> pixels(kInfoIconSize * kInfoIconSize, PaletteIndex::transparent);
+        for (int32_t y = 0; y < kInfoIconSize; y++)
+        {
+            for (int32_t x = 0; x < kInfoIconSize; x++)
+            {
+                int32_t inside = 0;
+                for (int32_t i = 0; i < kSamples * kSamples; i++)
+                {
+                    const double dx = x + (i % kSamples + 0.5) / kSamples - kInfoIconSize / 2.0;
+                    const double dy = y + (i / kSamples + 0.5) / kSamples - kInfoIconSize / 2.0;
+                    inside += dx * dx + dy * dy <= kInfoIconSize * kInfoIconSize / 4.0;
+                }
+                if (inside == 0)
+                    continue;
+                const bool isLetter = x == kMiddle && y >= kMiddle - 2 && y <= kMiddle + 2 && y != kMiddle - 1;
+                pixels[y * kInfoIconSize + x] = isLetter
+                    ? static_cast<PaletteIndex>(255)
+                    : Nearest(Mix(ToRgb(background), kBlue, inside * 100 / (kSamples * kSamples)));
+            }
+        }
+        return Register(key, std::move(pixels), kInfoIconSize, kInfoIconSize);
+    }
+
+    // A small box, ticked or not.
+    inline constexpr int32_t kTickBoxSize = 11;
+    inline void DrawTickBox(RenderTarget& rt, int32_t left, int32_t top, bool isTicked, PaletteIndex paper)
+    {
+        const auto palette = UiTheme::contentPalette();
+        Rectangle::fill(rt, { { left, top }, { left + 10, top + 10 } }, palette.accentDeep);
+        Rectangle::fill(rt, { { left + 1, top + 1 }, { left + 9, top + 9 } }, isTicked ? palette.accent : paper);
+        if (!isTicked)
+            return;
+        for (int32_t i = 0; i < 2; i++)
+        {
+            GfxDrawLine(rt, { { left + 2, top + 4 + i }, { left + 4, top + 6 + i } }, palette.ink);
+            GfxDrawLine(rt, { { left + 4, top + 6 + i }, { left + 8, top + 2 + i } }, palette.ink);
+        }
     }
 } // namespace OpenRCT2::Ui::Windows::SmoothArt

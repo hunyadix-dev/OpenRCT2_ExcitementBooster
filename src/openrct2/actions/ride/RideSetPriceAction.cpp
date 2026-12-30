@@ -17,6 +17,7 @@
 #include "../../ride/RideManager.hpp"
 #include "../../ride/RidePricing.h"
 #include "../../ride/ShopItem.h"
+#include "../../ride/ShopPricing.h"
 #include "../../ui/WindowManager.h"
 #include "../../world/Map.h"
 
@@ -67,6 +68,10 @@ namespace OpenRCT2::GameActions
         if (_primaryPrice && RideHasAutomaticPrice(*ride))
         {
             return Result(Status::disallowed, STR_ERR_RIDE_PRICE_AUTOMATIC, kStringIdEmpty);
+        }
+        if (ShopHasAutomaticPrice(*ride))
+        {
+            return Result(Status::disallowed, STR_ERR_SHOP_PRICE_AUTOMATIC, kStringIdEmpty);
         }
 
         if (_price < kRideMinPrice || _price > kRideMaxPrice)

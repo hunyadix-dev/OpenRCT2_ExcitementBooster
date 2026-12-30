@@ -102,6 +102,7 @@
     <ClCompile Include="Pathfinding.cpp" />
     <ClCompile Include="MarketingOpportunityTests.cpp" />
     <ClCompile Include="RidePricingTests.cpp" />
+    <ClCompile Include="ShopPricingTests.cpp" />
     <ClCompile Include="RideRatings.cpp" />
     <ClCompile Include="EntityImportTests.cpp" />
     <ClCompile Include="S6ImportExportTests.cpp" />

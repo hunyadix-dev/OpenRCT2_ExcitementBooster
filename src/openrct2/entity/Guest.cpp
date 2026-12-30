@@ -47,6 +47,7 @@
 #include "../ride/RideManager.hpp"
 #include "../ride/RidePricing.h"
 #include "../ride/ShopItem.h"
+#include "../ride/ShopPricing.h"
 #include "../ride/Station.h"
 #include "../ride/Vehicle.h"
 #include "../scenario/Scenario.h"
@@ -1515,7 +1516,10 @@ namespace OpenRCT2
                 }
             }
 
-            money64 itemValue = getItemValue(shopItemDescriptor);
+            // Guests pay more in rain or near certain attractions where the game sets the price.
+            const money64 valueHere = ShopHasAutomaticPrice(ride) ? ShopGetHighestAcceptedPrice(ride, shopItem)
+                                                                  : getItemValue(shopItemDescriptor);
+            money64 itemValue = valueHere;
             if (itemValue < price)
             {
                 itemValue -= price;
@@ -1557,7 +1561,7 @@ namespace OpenRCT2
             }
 
             // reset itemValue for satisfaction calculation
-            itemValue = getItemValue(shopItemDescriptor);
+            itemValue = valueHere;
             itemValue -= price;
             uint8_t satisfaction = 0;
             if (itemValue > -8)
