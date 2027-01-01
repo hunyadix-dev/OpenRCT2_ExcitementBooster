@@ -312,7 +312,9 @@ public:
         auto scenarios = _fileIndex.LoadOrBuild(language);
         for (const auto& scenario : scenarios)
         {
-            AddScenario(scenario);
+            // This branch is a preview of the new features: it only offers the test scenario.
+            if (scenario.ScenarioId == SC_TEST_SCENARIO)
+                AddScenario(scenario);
         }
 
         // Sort the scenarios and load the highscores
