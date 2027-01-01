@@ -361,6 +361,14 @@ void InputManager::process(const InputEvent& e)
                 return;
             }
 
+            w = windowMgr->FindByClass(WindowClass::difficultySelect);
+            if (w != nullptr)
+            {
+                if (e.state == InputEventState::release)
+                    Windows::DifficultySelectInputKey(w, e.button);
+                return;
+            }
+
             // TODO: replace with event
             w = windowMgr->FindByClass(WindowClass::loadsaveOverwritePrompt);
             if (w != nullptr)

@@ -15,6 +15,7 @@
 #include "ZoomLevel.h"
 
 #include <optional>
+#include <span>
 #include <string>
 
 extern uint8_t gScreenshotCountdown;
@@ -59,6 +60,8 @@ namespace OpenRCT2::Drawing
 void ScreenshotCheck();
 std::string ScreenshotDump();
 std::string ScreenshotDumpPNG(OpenRCT2::Drawing::RenderTarget& rt);
+// RGBA
+std::string ScreenshotDumpPNG32(uint32_t width, uint32_t height, std::span<const uint8_t> pixels);
 
 void ScreenshotGiant();
 int32_t CommandLineForScreenshot(const char** argv, int32_t argc, ScreenshotOptions* options);

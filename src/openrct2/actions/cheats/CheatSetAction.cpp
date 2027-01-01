@@ -103,6 +103,7 @@ namespace OpenRCT2::GameActions
     Result CheatSetAction::Execute(GameState_t& gameState, Park::ParkData& park) const
     {
         auto* windowMgr = Ui::GetWindowManager();
+        gameState.wereCheatsUsed = true;
 
         switch (static_cast<CheatType>(_cheatType.id))
         {

@@ -416,6 +416,7 @@ namespace OpenRCT2::Config
             model->touchEnhancements = reader->GetBoolean("touch_enhancements", kEnlargedUiDefault);
             model->uiStyle = reader->GetEnum<UiStyle>("ui_style", UiStyle::ivory, Enum_UiStyle);
             model->researchShowAbsent = reader->GetBoolean("research_show_absent", true);
+            model->lastDifficulty = std::clamp(reader->GetInt32("last_difficulty", 2), 0, 3);
         }
     }
 
@@ -445,6 +446,7 @@ namespace OpenRCT2::Config
         writer->WriteBoolean("touch_enhancements", model->touchEnhancements);
         writer->WriteEnum<UiStyle>("ui_style", model->uiStyle, Enum_UiStyle);
         writer->WriteBoolean("research_show_absent", model->researchShowAbsent);
+        writer->WriteInt32("last_difficulty", model->lastDifficulty);
     }
 
     static void ReadSound(IIniReader* reader)

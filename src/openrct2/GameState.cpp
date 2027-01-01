@@ -77,6 +77,9 @@ namespace OpenRCT2
         gInMapInitCode = false;
 
         gameState.nextGuestNumber = 1;
+        gameState.difficulty = Scenario::Difficulty::normal;
+        gameState.wereCheatsUsed = false;
+        gameState.hasScenarioAward = false;
 
         ContextInit();
 

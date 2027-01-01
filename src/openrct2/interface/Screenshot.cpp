@@ -192,6 +192,30 @@ std::string ScreenshotDumpPNG(RenderTarget& rt)
     return {};
 }
 
+std::string ScreenshotDumpPNG32(uint32_t width, uint32_t height, std::span<const uint8_t> pixels)
+{
+    const auto path = ScreenshotGetNextPath();
+    if (!path.has_value())
+        return {};
+
+    try
+    {
+        ImageView image;
+        image.Width = width;
+        image.Height = height;
+        image.Depth = 32;
+        image.Stride = width * 4;
+        image.Pixels = pixels;
+        Imaging::WriteToFile(path.value(), image, ImageFormat::png);
+        return path.value();
+    }
+    catch (const std::exception& e)
+    {
+        LOG_ERROR("Unable to write png: %s", e.what());
+        return {};
+    }
+}
+
 static int32_t GetHighestBaseClearanceZ(const CoordsXY& location, const bool useViewClipping)
 {
     int32_t z = 0;

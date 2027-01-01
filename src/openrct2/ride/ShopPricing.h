@@ -29,15 +29,23 @@ namespace OpenRCT2
     {
         std::string_view object; // stands for the ride in the default research trees, whatever its vehicles
         ride_type_t rideType;
+        ShopItem sells = ShopItem::none;       // any shop that sells this, if it is a shop
+        StringId withVehicles = kStringIdNone; // the name, if it has to have the vehicles of the object
+
+        bool needsVehicles() const
+        {
+            return withVehicles != kStringIdNone;
+        }
     };
 
     // Attractions that make guests pay more in a shop near them. One of them is enough, and more do not add to it.
     struct ShopPartnerGroup
     {
-        ShopItem shop; // what the shop sells, the first if there are two; the amount goes for both
+        ShopItem item; // only this one gets the amount, if the shop sells two
         money64 amount;
         StringId reason;
         std::span<const ShopPartnerAttraction> attractions;
+        std::string_view stall = {}; // only this stall, and no other that sells the item; if empty, all the others
     };
 
     struct ShopPartners
@@ -72,7 +80,7 @@ namespace OpenRCT2
     std::vector<ShopItem> ShopGetItems(const Ride& ride);
 
     std::vector<ShopPartners> ShopGetPartners(const Ride& ride);
-    money64 ShopGetPartnerAmount(const std::vector<ShopPartners>& partners);
+    money64 ShopGetPartnerAmount(const std::vector<ShopPartners>& partners, ShopItem item);
 
     ShopPrice ShopCalculatePrice(ShopItem item, money64 partnerAmount, int32_t percent);
     ShopPrice ShopCalculatePrice(ShopItem item, money64 partnerAmount);

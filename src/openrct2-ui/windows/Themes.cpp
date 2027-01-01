@@ -131,6 +131,7 @@ namespace OpenRCT2::Ui::Windows
         WindowClass::titleExit,
         WindowClass::titleOptions,
         WindowClass::scenarioSelect,
+        WindowClass::difficultySelect,
     });
 
     static constexpr std::array kThemesTabParkClasses = std::to_array<WindowClass>({

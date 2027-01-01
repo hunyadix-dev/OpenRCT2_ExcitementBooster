@@ -13,6 +13,7 @@
 #include <openrct2-ui/interface/Dropdown.h>
 #include <openrct2-ui/interface/Graph.h>
 #include <openrct2-ui/interface/Objective.h>
+#include <openrct2-ui/interface/ScenarioAward.h>
 #include <openrct2-ui/interface/Theme.h>
 #include <openrct2-ui/interface/Widget.h>
 #include <openrct2-ui/interface/Window.h>
@@ -29,8 +30,8 @@
 #include <openrct2/drawing/Drawing.h>
 #include <openrct2/drawing/Rectangle.h>
 #include <openrct2/drawing/Text.h>
-#include <openrct2/interface/Viewport.h>
 #include <openrct2/drawing/UiTheme.h>
+#include <openrct2/interface/Viewport.h>
 #include <openrct2/localisation/Currency.h>
 #include <openrct2/localisation/Formatting.h>
 #include <openrct2/management/Award.h>
@@ -991,8 +992,28 @@ namespace OpenRCT2::Ui::Windows
             }
         }
 
+        // When the scenario is won, the award takes the page.
+        static constexpr int32_t kObjectiveAwardSize = 160;
+        static constexpr int32_t kObjectiveAwardHeight = kObjectiveAwardSize + 82;
+
+        static bool hasAward(const GameState_t& gameState)
+        {
+            return gameState.hasScenarioAward && gameState.scenarioCompletedCompanyValue != kMoney64Undefined
+                && gameState.scenarioCompletedCompanyValue != kCompanyValueOnFailedObjective;
+        }
+
         void onResizeObjective()
         {
+            if (hasAward(getGameState()))
+            {
+                const bool canEnterName = _parkData.flags.has(ParkFlag::scenarioCompleteNameInput);
+                const ScreenSize size = { 230,
+                                          widgets[WIDX_PAGE_BACKGROUND].top + 8 + kObjectiveAwardHeight
+                                              + (canEnterName ? 27 : 8) - getTitleBarDiffNormal() };
+                if (WindowSetResize(*this, size, size))
+                    windowPos.y = std::max(std::min<int32_t>(windowPos.y, ContextGetHeight() - height - 32), 0);
+                return;
+            }
 #ifndef DISABLE_TTF
             if (gCurrentTTFFontSet != nullptr)
                 WindowSetResize(*this, { 230, 270 }, { 230, 270 });
@@ -1003,8 +1024,11 @@ namespace OpenRCT2::Ui::Windows
 
         void onUpdateObjective()
         {
+            onResizeObjective();
             currentFrame++;
             invalidateWidget(WIDX_TAB_6);
+            if (currentFrame % kAwardFrameTicks == 0 && hasAward(getGameState()))
+                invalidate();
         }
 
         void onTextInputObjective(WidgetIndex widgetIndex, std::string_view text)
@@ -1052,11 +1076,40 @@ namespace OpenRCT2::Ui::Windows
             WindowAlignTabs(this, WIDX_TAB_1, WIDX_TAB_7);
         }
 
+        void drawObjectiveAward(RenderTarget& rt, const GameState_t& gameState)
+        {
+            const UiTheme::ScopedExactFills exactFills;
+            const auto panel = windowPos + ScreenCoordsXY{ 8, widgets[WIDX_PAGE_BACKGROUND].top + 8 };
+            const auto panelEnd = panel + ScreenCoordsXY{ width - 17, kObjectiveAwardHeight - 1 };
+            Rectangle::fill(rt, { panel, panelEnd }, UiTheme::contentPalette().border);
+            Rectangle::fill(rt, { panel + ScreenCoordsXY{ 1, 1 }, panelEnd - ScreenCoordsXY{ 1, 1 } }, kAwardsPaper);
+
+            const auto difficulty = gameState.difficulty;
+            const int32_t centre = windowPos.x + width / 2;
+            DrawAward(rt, difficulty, AwardPicture::result, { centre - kObjectiveAwardSize / 2, panel.y + 6 }, currentFrame);
+            auto ft = Formatter();
+            ft.Add<StringId>(GetDifficultyName(difficulty));
+            drawText(
+                rt, { centre, panel.y + kObjectiveAwardSize + 12 }, STR_DIFFICULTY_AWARD, ft,
+                { ColourWithFlags{ Colour::black }, TextAlignment::centre });
+            ft = Formatter();
+            ft.Add<StringId>(GetDifficultyName(difficulty));
+            ft.Add<money64>(gameState.scenarioCompletedCompanyValue);
+            drawTextWrapped(
+                rt, { centre, panel.y + kObjectiveAwardSize + 42 }, width - 32, STR_DIFFICULTY_ACHIEVED, ft,
+                { ColourWithFlags{ Colour::black }, TextAlignment::centre });
+        }
+
         void onDrawObjective(RenderTarget& rt)
         {
             auto& gameState = getGameState();
             drawWidgets(rt);
             DrawTabImages(rt);
+            if (hasAward(gameState))
+            {
+                drawObjectiveAward(rt, gameState);
+                return;
+            }
 
             // Scenario description
             auto screenCoords = windowPos
@@ -1079,6 +1132,11 @@ namespace OpenRCT2::Ui::Windows
                 rt, screenCoords, 221, kObjectiveNames[EnumValue(gameState.scenarioOptions.objective.Type)], ft);
             screenCoords.y += 5;
 
+            ft = Formatter();
+            ft.Add<StringId>(GetDifficultyName(gameState.difficulty));
+            drawText(rt, screenCoords, STR_DIFFICULTY_LABEL, ft);
+            screenCoords.y += kListRowHeight + 5;
+
             // Objective outcome
             if (gameState.scenarioCompletedCompanyValue != kMoney64Undefined)
             {
@@ -1092,7 +1150,9 @@ namespace OpenRCT2::Ui::Windows
                     // Objective completed
                     ft = Formatter();
                     ft.Add<money64>(gameState.scenarioCompletedCompanyValue);
-                    drawTextWrapped(rt, screenCoords, 222, STR_OBJECTIVE_ACHIEVED, ft);
+                    screenCoords.y += drawTextWrapped(rt, screenCoords, 222, STR_OBJECTIVE_ACHIEVED, ft) + 5;
+                    if (gameState.wereCheatsUsed)
+                        drawTextWrapped(rt, screenCoords, 222, STR_DIFFICULTY_NO_AWARD);
                 }
             }
         }

@@ -65,6 +65,7 @@ namespace OpenRCT2
         networkServers,        // Saved servers (servers.cfg).
         networkUsers,          // Users and their groups (users.json).
         scores,                // Scenario scores (highscores.dat).
+        scenarioAwards,        // Difficulties each scenario was won on (scenario_awards.json).
         scoresLegacy,          // Scenario scores, legacy (scores.dat).
         scoresRCT2,            // Scenario scores, rct2 (\Saved Games\scores.dat).
         changelog,             // Notable changes to the game between versions, distributed with the game.

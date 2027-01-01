@@ -79,6 +79,7 @@ static constexpr u8string_view kFileNames[] = {
     u8"servers.cfg",                             // NETWORK_SERVERS
     u8"users.json",                              // NETWORK_USERS
     u8"highscores.dat",                          // SCORES
+    u8"scenario_awards.json",                    // SCENARIO_AWARDS
     u8"scores.dat",                              // SCORES (LEGACY)
     u8"Saved Games" PATH_SEPARATOR "scores.dat", // SCORES (RCT2)
     u8"changelog.txt",                           // CHANGELOG
@@ -366,6 +367,7 @@ private:
             case PathId::networkServers:
             case PathId::networkUsers:
             case PathId::scores:
+            case PathId::scenarioAwards:
             case PathId::scoresLegacy:
             default:
                 return DirBase::user;

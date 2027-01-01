@@ -245,6 +245,7 @@ private:
             {
                 LightFx::RenderToTexture(
                     *viewport, pixels, pitch, _bits, _width, _height, _paletteHWMapped, _lightPaletteHWMapped);
+                ShowFullColours(pixels, pitch);
                 SDL_UnlockTexture(_screenTexture);
             }
         }
@@ -288,8 +289,17 @@ private:
                 *dst++ = palette[EnumValue(*src++)];
             }
 
+            ShowFullColours(pixels, pitch);
             SDL_UnlockTexture(texture);
         }
+    }
+
+    void ShowFullColours(void* pixels, int32_t pitch)
+    {
+        _fullColour.show(_bits, [&](int32_t x, int32_t y, const BGRAColour& colour) {
+            auto* line = reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(pixels) + y * pitch);
+            line[x] = SDL_MapRGB(_screenTextureFormat, colour.red, colour.green, colour.blue);
+        });
     }
 
     uint32_t GetDirtyVisualTime(uint32_t x, uint32_t y)

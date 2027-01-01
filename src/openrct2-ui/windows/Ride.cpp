@@ -312,6 +312,8 @@ namespace OpenRCT2::Ui::Windows
     static constexpr int32_t kShopRight = kShopWidth - 16;
     static constexpr int32_t kShopColumnWidth = 60;
     static constexpr int32_t kShopPartnerRowHeight = 25;
+    static constexpr int32_t kShopPartnerLineHeight = 20; // of each further line of names
+    static constexpr int32_t kShopPartnerNamesRight = kShopWidth - 68;
     static constexpr int32_t kShopPictureSize = 18;
     static constexpr int32_t kShopInfoMargin = 10;
     static constexpr int32_t kShopMaxPartnerGroups = 3;
@@ -773,6 +775,7 @@ namespace OpenRCT2::Ui::Windows
             const ShopPartnerGroup* group;
             std::vector<std::pair<const ShopPartnerAttraction*, bool>> attractions; // with whether it is near
             bool isMet;
+            int32_t lines = 1;
         };
 
         struct ShopPage
@@ -7238,7 +7241,8 @@ namespace OpenRCT2::Ui::Windows
                 for (const auto& [attraction, isNear] : partners.attractions)
                 {
                     const auto canvas = UiTheme::contentPalette().canvas;
-                    if (!SmoothArt::BuildPanelPicture(attraction->object, kShopPictureSize, canvas, SmoothArt::Look::faded))
+                    if (!SmoothArt::BuildPanelPicture(
+                            attraction->object, kShopPictureSize, canvas, SmoothArt::Look::faded, attraction->needsVehicles()))
                         SmoothArt::LoadAbsentPicture(attraction->object);
                 }
             }
@@ -7468,7 +7472,7 @@ namespace OpenRCT2::Ui::Windows
                 return;
             }
 
-            const auto percent = kPriceDifficultyPercent[static_cast<size_t>(GetPriceDifficulty())];
+            const auto percent = GetPriceDifficultyPercent();
             const auto palette = UiTheme::contentPalette();
             const auto admission = RideCalculateAdmissionPrice(ride);
             const int32_t left = windowPos.x + kStatsLeft, right = windowPos.x + kPriceRight;
@@ -7528,17 +7532,17 @@ namespace OpenRCT2::Ui::Windows
             ShopPage shop;
             shop.items = ShopGetItems(ride);
             const auto partners = ShopGetPartners(ride);
-            const auto partnerAmount = ShopGetPartnerAmount(partners);
             for (const auto& group : partners)
             {
                 ShopPartnerRow row{ group.group, {}, group.isMet() };
                 for (size_t i = 0; i < group.isNear.size(); i++)
                     row.attractions.emplace_back(&group.group->attractions[i], group.isNear[i]);
+                row.lines = layoutShopPartners(row, [](const ShopPartnerName&) {}).line + 1;
                 if (shop.partners.size() < kShopMaxPartnerGroups)
                     shop.partners.push_back(std::move(row));
             }
             for (const auto item : shop.items)
-                shop.prices.push_back(ShopCalculatePrice(item, partnerAmount));
+                shop.prices.push_back(ShopCalculatePrice(item, ShopGetPartnerAmount(partners, item)));
             if (shop.prices.empty())
                 return shop;
 
@@ -7578,13 +7582,21 @@ namespace OpenRCT2::Ui::Windows
                 &ShopPrice::rain, now.isRaining, WIDX_SHOP_RAIN, STR_SHOP_PRICE_RAIN, STR_SHOP_PRICE_RAIN, STR_SHOP_PRICE_RAIN);
             if (!shop.partners.empty())
             {
-                add(STR_SHOP_PRICE_PARTNERS, [&](const ShopPrice& price) {
-                    return change(price.partners);
-                }).applies = partnerAmount != 0;
+                auto& row = add(STR_SHOP_PRICE_PARTNERS, [&](const ShopPrice& price) { return change(price.partners); });
+                row.applies = false;
+                for (size_t i = 0; i < shop.items.size(); i++)
+                {
+                    row.applies |= shop.prices[i].partners != 0;
+                    // Not every item of a shop has partner attractions.
+                    if (std::none_of(partners.begin(), partners.end(), [&](const ShopPartners& entry) {
+                            return entry.group->item == shop.items[i];
+                        }))
+                        row.amounts[i].clear();
+                }
             }
             add(STR_SHOP_PRICE_COST, [&](const ShopPrice& price) { return money(-price.cost); });
             add(STR_SHOP_PRICE_MAX_PROFIT, [&](const ShopPrice& price) { return money(price.maxProfit); }).isSum = true;
-            const int32_t percent = kPriceDifficultyPercent[static_cast<size_t>(GetPriceDifficulty())];
+            const int32_t percent = GetPriceDifficultyPercent();
             add(STR_SHOP_PRICE_DIFFICULTY,
                 [percent](const ShopPrice&) { return FormatStringID(STR_SHOP_PRICE_MULTIPLIER, percent); });
             add(STR_SHOP_PRICE_PROFIT, [&](const ShopPrice& price) { return money(price.profit); }).isSum = true;
@@ -7620,12 +7632,20 @@ namespace OpenRCT2::Ui::Windows
             return shopBreakdownTop() + shopBreakdownHeight() + 3;
         }
 
-        int32_t shopPartnerRowTop(size_t row) const
+        static int32_t shopPartnerRowHeight(const ShopPartnerRow& row)
         {
-            return shopPartnersTop() + kStatsRowHeight + 1 + static_cast<int32_t>(row) * kShopPartnerRowHeight;
+            return kShopPartnerRowHeight + (row.lines - 1) * kShopPartnerLineHeight;
         }
 
-        // Where something of this height starts in the row, to have the same middle as the names (of their capitals).
+        int32_t shopPartnerRowTop(size_t row) const
+        {
+            int32_t top = shopPartnersTop() + kStatsRowHeight + 1;
+            for (size_t i = 0; i < row; i++)
+                top += shopPartnerRowHeight(_shopPage.partners[i]);
+            return top;
+        }
+
+        // Where something of this height starts in a line, to have the same middle as the names (of their capitals).
         static constexpr int32_t shopPartnerCentred(int32_t size)
         {
             return (kShopPartnerRowHeight + 1 - size) / 2;
@@ -7637,32 +7657,68 @@ namespace OpenRCT2::Ui::Windows
             return groups == 0 ? shopBreakdownTop() + shopBreakdownHeight() + 8 : shopPartnerRowTop(groups) + 5;
         }
 
-        // Goes along the names of a group: what stands before each, whether it is near, its name, its left end. Returns where
-        // the last one ends.
+        // Of an attraction in a group: its name with the picture before it, and what stands between it and the one before.
+        struct ShopPartnerName
+        {
+            size_t index;
+            u8string name;
+            FontStyle font;
+            int32_t left;
+            int32_t line;
+            u8string separator;
+            int32_t separatorLeft;
+            int32_t separatorLine;
+        };
+
+        struct ShopPartnersEnd
+        {
+            int32_t right;
+            int32_t line;
+        };
+
+        // Goes along the names of a group, which take more lines if they are long, and returns where the last one ends.
         template<typename TDraw>
-        static int32_t layoutShopPartners(const ShopPartnerRow& partners, TDraw&& draw)
+        static ShopPartnersEnd layoutShopPartners(const ShopPartnerRow& partners, TDraw&& draw)
         {
             const auto& attractions = partners.attractions;
-            int32_t x = kStatsPanelLeft + 2 + SmoothArt::kTickBoxSize + 7;
+            constexpr int32_t kLeft = kStatsPanelLeft + 2 + SmoothArt::kTickBoxSize + 7;
+            constexpr int32_t kPictureWidth = kShopPictureSize + 4;
+            int32_t x = kLeft, line = 0;
             for (size_t i = 0; i < attractions.size(); i++)
             {
-                u8string separator;
-                if (i > 0)
-                    separator = i + 1 < attractions.size() ? u8string(", ") : " " + FormatStringID(STR_OR) + " ";
                 const auto font = attractions[i].second ? FontStyle::medium : FontStyle::small;
-                const auto name = shopPartnerName(*attractions[i].first);
-                const int32_t separatorWidth = separator.empty() ? 0 : getStringWidth(separator, FontStyle::small);
-                draw(i, x, separator, x + separatorWidth, name, font);
-                x += separatorWidth + kShopPictureSize + 4 + getStringWidth(name, font);
+                ShopPartnerName next{ i, shopPartnerName(*attractions[i].first), font, x, line, {}, x, line };
+                if (i > 0)
+                {
+                    next.separator = i + 1 < attractions.size() ? u8string(", ") : " " + FormatStringID(STR_OR) + " ";
+                    next.left += getStringWidth(next.separator, FontStyle::small);
+                    // As if it was near, so that the lines stay the same when it opens or closes.
+                    if (next.left + kPictureWidth + getStringWidth(next.name, FontStyle::medium) > kShopPartnerNamesRight)
+                    {
+                        next.left = kLeft;
+                        next.line = ++line;
+                    }
+                }
+                x = next.left + kPictureWidth + getStringWidth(next.name, font);
+                draw(next);
             }
-            return x;
+            return { x, line };
         }
 
         static u8string shopPartnerName(const ShopPartnerAttraction& attraction)
         {
+            if (attraction.needsVehicles())
+                return FormatStringID(attraction.withVehicles);
             auto& objectManager = GetContext()->GetObjectManager();
             const auto entryIndex = objectManager.GetLoadedObjectEntryIndex(attraction.object);
             const auto* entry = entryIndex == kObjectEntryIndexNull ? nullptr : GetRideEntryByIndex(entryIndex);
+            if (entry == nullptr && GetRideTypeDescriptor(attraction.rideType).flags.has(RtdFlag::listVehiclesSeparately))
+            {
+                // The park does not have it.
+                const auto* item = GetContext()->GetObjectRepository().FindObject(attraction.object);
+                if (item != nullptr)
+                    return item->Name;
+            }
             return FormatStringID(GetRideNaming(attraction.rideType, entry).Name);
         }
 
@@ -7716,8 +7772,9 @@ namespace OpenRCT2::Ui::Windows
             }
             for (size_t i = 0; i < shop.partners.size(); i++)
             {
-                const int32_t end = layoutShopPartners(shop.partners[i], [](auto&&...) {});
-                const int32_t top = shopPartnerRowTop(i) + shopPartnerCentred(SmoothArt::kInfoIconSize);
+                const auto [end, line] = layoutShopPartners(shop.partners[i], [](const ShopPartnerName&) {});
+                const int32_t top = shopPartnerRowTop(i) + line * kShopPartnerLineHeight
+                    + shopPartnerCentred(SmoothArt::kInfoIconSize);
                 // A little larger than the icon, to be easy to hit.
                 place(
                     static_cast<WidgetIndex>(WIDX_SHOP_PARTNERS + i), end + kShopInfoMargin - 3, top - 3,
@@ -7841,44 +7898,51 @@ namespace OpenRCT2::Ui::Windows
                 const auto& partners = shop.partners[i];
                 const bool isMet = partners.isMet;
                 const int32_t y = windowPos.y + shopPartnerRowTop(i);
-                const auto centred = [y](int32_t size) { return y + shopPartnerCentred(size); };
+                const auto lineTop = [y](int32_t line) { return y + line * kShopPartnerLineHeight; };
                 // The smaller letters sit a pixel higher in their line.
-                const auto textTop = [y](FontStyle font) {
-                    return y + (kShopPartnerRowHeight - 11) / 2 + (font == FontStyle::small ? 1 : 0);
+                const auto textTop = [](FontStyle font) {
+                    return (kShopPartnerRowHeight - 11) / 2 + (font == FontStyle::small ? 1 : 0);
                 };
-                SmoothArt::DrawTickBox(rt, left, centred(SmoothArt::kTickBoxSize), isMet, kStatsPaper);
-                const int32_t end = layoutShopPartners(
-                    partners,
-                    [&](size_t index, int32_t separatorLeft, const u8string& separator, int32_t nameLeft, const u8string& name,
-                        FontStyle font) {
-                        const auto& [attraction, isNear] = partners.attractions[index];
-                        if (!separator.empty())
-                            drawText(
-                                rt, { windowPos.x + separatorLeft, textTop(FontStyle::small) }, statsSoft(separator),
-                                statsText());
-                        const auto look = isNear ? SmoothArt::Look::normal : SmoothArt::Look::faded;
-                        auto picture = SmoothArt::BuildPanelPicture(attraction->object, kShopPictureSize, palette.canvas, look);
-                        if (!picture)
-                            picture = SmoothArt::AbsentPicture(attraction->object, kShopPictureSize, palette.canvas, look);
-                        if (picture)
-                            GfxDrawSprite(rt, *picture, { windowPos.x + nameLeft, centred(kShopPictureSize) });
-                        auto paint = statsText();
-                        paint.fontStyle = font;
+                // The tick and the amount are in the middle of all lines.
+                const int32_t middle = y + (partners.lines - 1) * kShopPartnerLineHeight / 2;
+                SmoothArt::DrawTickBox(rt, left, middle + shopPartnerCentred(SmoothArt::kTickBoxSize), isMet, kStatsPaper);
+                const auto [end, lastLine] = layoutShopPartners(partners, [&](const ShopPartnerName& next) {
+                    const auto& [attraction, isNear] = partners.attractions[next.index];
+                    if (!next.separator.empty())
+                    {
                         drawText(
-                            rt, { windowPos.x + nameLeft + kShopPictureSize + 4, textTop(font) },
-                            isNear ? name : statsSoft(name), paint);
-                    });
+                            rt, { windowPos.x + next.separatorLeft, lineTop(next.separatorLine) + textTop(FontStyle::small) },
+                            statsSoft(next.separator), statsText());
+                    }
+                    const auto look = isNear ? SmoothArt::Look::normal : SmoothArt::Look::faded;
+                    auto picture = SmoothArt::BuildPanelPicture(
+                        attraction->object, kShopPictureSize, palette.canvas, look, attraction->needsVehicles());
+                    if (!picture)
+                        picture = SmoothArt::AbsentPicture(attraction->object, kShopPictureSize, palette.canvas, look);
+                    const int32_t nameTop = lineTop(next.line);
+                    if (picture)
+                        GfxDrawSprite(
+                            rt, *picture, { windowPos.x + next.left, nameTop + shopPartnerCentred(kShopPictureSize) });
+                    auto paint = statsText();
+                    paint.fontStyle = next.font;
+                    drawText(
+                        rt, { windowPos.x + next.left + kShopPictureSize + 4, nameTop + textTop(next.font) },
+                        isNear ? next.name : statsSoft(next.name), paint);
+                });
                 GfxDrawSprite(
                     rt, SmoothArt::InfoIcon(palette.canvas),
-                    { windowPos.x + end + kShopInfoMargin, centred(SmoothArt::kInfoIconSize) });
+                    { windowPos.x + end + kShopInfoMargin, lineTop(lastLine) + shopPartnerCentred(SmoothArt::kInfoIconSize) });
 
                 auto paint = statsText(TextAlignment::right);
                 if (isMet)
                     paint.fontStyle = FontStyle::medium;
                 const auto amount = "+" + FormatStringID(STR_CURRENCY2DP, partners.group->amount);
-                drawText(rt, { right, textTop(paint.fontStyle) }, isMet ? amount : statsSoft(amount), paint);
+                drawText(rt, { right, middle + textTop(paint.fontStyle) }, isMet ? amount : statsSoft(amount), paint);
                 if (i + 1 < shop.partners.size())
-                    fillStats(rt, left, y + kShopPartnerRowHeight - 1, right, y + kShopPartnerRowHeight - 1, palette.hairline);
+                {
+                    const int32_t bottom = y + shopPartnerRowHeight(partners) - 1;
+                    fillStats(rt, left, bottom, right, bottom, palette.hairline);
+                }
             }
         }
 

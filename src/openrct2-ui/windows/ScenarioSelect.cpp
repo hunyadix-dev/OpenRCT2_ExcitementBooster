@@ -9,7 +9,10 @@
 
 #include "../interface/Theme.h"
 
+#include <algorithm>
+#include <bit>
 #include <openrct2-ui/interface/Objective.h>
+#include <openrct2-ui/interface/ScenarioAward.h>
 #include <openrct2-ui/interface/Widget.h>
 #include <openrct2-ui/interface/Window.h>
 #include <openrct2-ui/widget/TabWidget.h>
@@ -59,8 +62,8 @@ namespace OpenRCT2::Ui::Windows
     static constexpr int32_t kWidgetsStart = 17;
     static constexpr int32_t kTabsStart = kWidgetsStart;
     static constexpr int32_t kTabWidth = 92;
+    static constexpr ScreenSize kWindowSize = { 840, 700 };
     static constexpr int32_t kTrueFontSize = 24;
-    static constexpr ScreenSize kWindowSize = { 734, 384 };
     static constexpr StringId kWindowTitle = STR_SELECT_SCENARIO;
 
     enum class ListItemType : uint8_t
@@ -173,6 +176,21 @@ namespace OpenRCT2::Ui::Windows
             {
                 close();
             }
+        }
+
+        void onClose() override
+        {
+            GetWindowManager()->CloseByClass(WindowClass::difficultySelect);
+        }
+
+        void onUpdate() override
+        {
+            currentFrame++;
+            const auto hasAward = [](const ScenarioListItem& item) {
+                return item.type == ListItemType::scenario && item.scenario.scenario->Awards != 0;
+            };
+            if (currentFrame % kAwardFrameTicks == 0 && std::any_of(_listItems.begin(), _listItems.end(), hasAward))
+                invalidateWidget(WIDX_SCENARIOLIST);
         }
 
         void onMouseDown(WidgetIndex widgetIndex) override
@@ -444,8 +462,6 @@ namespace OpenRCT2::Ui::Windows
 
         ScreenSize onScrollGetSize(int32_t scrollIndex) override
         {
-            const int32_t scenarioItemHeight = GetScenarioListItemSize();
-
             int32_t y = 0;
             for (const auto& listItem : _listItems)
             {
@@ -455,7 +471,7 @@ namespace OpenRCT2::Ui::Windows
                         y += 18;
                         break;
                     case ListItemType::scenario:
-                        y += scenarioItemHeight;
+                        y += GetRowHeight(*listItem.scenario.scenario);
                         break;
                 }
             }
@@ -465,8 +481,6 @@ namespace OpenRCT2::Ui::Windows
 
         void onScrollMouseOver(int32_t scrollIndex, const ScreenCoordsXY& screenCoords) override
         {
-            const int32_t scenarioItemHeight = GetScenarioListItemSize();
-
             bool originalShowLockedInformation = _showLockedInformation;
             _showLockedInformation = false;
             const ScenarioIndexEntry* selected = nullptr;
@@ -479,7 +493,7 @@ namespace OpenRCT2::Ui::Windows
                         mutableScreenCoords.y -= 18;
                         break;
                     case ListItemType::scenario:
-                        mutableScreenCoords.y -= scenarioItemHeight;
+                        mutableScreenCoords.y -= GetRowHeight(*listItem.scenario.scenario);
                         if (mutableScreenCoords.y < 0)
                         {
                             if (listItem.scenario.is_locked)
@@ -513,8 +527,6 @@ namespace OpenRCT2::Ui::Windows
 
         void onScrollMouseDown(int32_t scrollIndex, const ScreenCoordsXY& screenCoords) override
         {
-            const int32_t scenarioItemHeight = GetScenarioListItemSize();
-
             auto mutableScreenCoords = screenCoords;
             for (const auto& listItem : _listItems)
             {
@@ -524,13 +536,11 @@ namespace OpenRCT2::Ui::Windows
                         mutableScreenCoords.y -= 18;
                         break;
                     case ListItemType::scenario:
-                        mutableScreenCoords.y -= scenarioItemHeight;
+                        mutableScreenCoords.y -= GetRowHeight(*listItem.scenario.scenario);
                         if (mutableScreenCoords.y < 0 && !listItem.scenario.is_locked)
                         {
                             OpenRCT2::Audio::Play(Audio::SoundId::click1, 0, windowPos.x + (width / 2));
-                            gFirstTimeSaving = true;
-                            // Callback will likely close this window! So should always return after it.
-                            _callback(listItem.scenario.scenario->Path);
+                            DifficultySelectOpen(*listItem.scenario.scenario, _callback);
                             return;
                         }
                         break;
@@ -558,8 +568,6 @@ namespace OpenRCT2::Ui::Windows
             const auto& listWidget = widgets[WIDX_SCENARIOLIST];
             int32_t listWidth = listWidget.width() - 13;
 
-            const int32_t scenarioItemHeight = GetScenarioListItemSize();
-
             // Scenario title
             int32_t scenarioTitleHeight = FontGetLineHeight(FontStyle::medium);
 
@@ -585,6 +593,7 @@ namespace OpenRCT2::Ui::Windows
                     {
                         // Draw hover highlight
                         const ScenarioIndexEntry* scenario = listItem.scenario.scenario;
+                        const int32_t scenarioItemHeight = GetRowHeight(*scenario);
                         bool isHighlighted = _highlightedScenario == scenario;
                         if (isHighlighted)
                         {
@@ -605,15 +614,46 @@ namespace OpenRCT2::Ui::Windows
                         auto darkness = isDisabled ? TextDarkness::dark : TextDarkness::regular;
                         const auto scrollCentre = widgets[WIDX_SCENARIOLIST].width() / 2;
 
+                        // The award of the highest difficulty stands at the end of the line, which is as high as it.
+                        const bool hasAward = scenario->Awards != 0;
+                        const int32_t smallLineHeight = FontGetLineHeight(FontStyle::small);
+                        const int32_t lineGap = hasAward ? 5 : 0; // a high row has room
+                        const int32_t textHeight = scenarioTitleHeight
+                            + ((isCompleted ? 1 : 0) + (hasAward ? 1 : 0)) * (smallLineHeight + lineGap);
+                        const int32_t textTop = hasAward ? y + (scenarioItemHeight - textHeight) / 2 : y + 1;
+                        if (hasAward)
+                        {
+                            DrawAward(
+                                rt, GetHighestAward(*scenario), AwardPicture::list,
+                                { listWidth - GetAwardSize(AwardPicture::list).width - 6, y + 3 }, currentFrame);
+                        }
+
                         drawText(
-                            rt, { scrollCentre, y + 1 }, format, ft,
+                            rt, { scrollCentre, textTop }, format, ft,
                             { colour, FontStyle::medium, TextAlignment::centre, darkness });
+
+                        int32_t smallTextTop = textTop + scenarioTitleHeight + lineGap;
+                        if (hasAward)
+                        {
+                            // The name of the difficulty is bold, on the same baseline.
+                            const auto label = FormatStringID(STR_DIFFICULTY_HIGHEST) + " ";
+                            const auto name = FormatStringID(GetDifficultyName(GetHighestAward(*scenario)));
+                            const int32_t labelWidth = getStringWidth(label, FontStyle::small);
+                            const int32_t nameWidth = getStringWidth(name, FontStyle::medium);
+                            const int32_t left = scrollCentre - (labelWidth + nameWidth) / 2;
+                            const auto black = ColourWithFlags{ Drawing::Colour::black };
+                            drawText(rt, { left, smallTextTop }, label, { black, FontStyle::small });
+                            drawText(rt, { left + labelWidth, smallTextTop - 1 }, name, { black, FontStyle::medium });
+                            smallTextTop += smallLineHeight + lineGap;
+                        }
 
                         // Check if scenario is completed
                         if (isCompleted)
                         {
-                            // Draw completion tick
-                            GfxDrawSprite(rt, ImageId(SPR_MENU_CHECKMARK), { widgets[WIDX_SCENARIOLIST].width() - 46, y + 1 });
+                            // Draw completion tick, for a win from before there were awards
+                            if (!hasAward)
+                                GfxDrawSprite(
+                                    rt, ImageId(SPR_MENU_CHECKMARK), { widgets[WIDX_SCENARIOLIST].width() - 46, y + 1 });
 
                             // Draw completion score
                             u8string completedByName = "???";
@@ -626,8 +666,7 @@ namespace OpenRCT2::Ui::Windows
                             ft.Add<StringId>(STR_STRING);
                             ft.Add<const char*>(completedByName.c_str());
                             drawText(
-                                rt, { scrollCentre, y + scenarioTitleHeight + 1 }, format, ft,
-                                { FontStyle::small, TextAlignment::centre });
+                                rt, { scrollCentre, smallTextTop }, format, ft, { FontStyle::small, TextAlignment::centre });
                         }
 
                         y += scenarioItemHeight;
@@ -638,6 +677,31 @@ namespace OpenRCT2::Ui::Windows
         }
 
     private:
+        static Scenario::Difficulty GetHighestAward(const ScenarioIndexEntry& scenario)
+        {
+            return static_cast<Scenario::Difficulty>(std::bit_width(scenario.Awards) - 1);
+        }
+
+        // Only an award needs a high row.
+        static int32_t GetRowHeight(const ScenarioIndexEntry& scenario)
+        {
+            return scenario.Awards != 0 ? GetAwardSize(AwardPicture::list).height + 6 : GetScenarioListItemSize();
+        }
+
+        static int32_t GetScenarioListItemSize()
+        {
+            if (!LocalisationService_UseTrueTypeFont())
+                return kTrueFontSize;
+
+            // Scenario title
+            int32_t lineHeight = FontGetLineHeight(FontStyle::medium);
+
+            // 'Completed by' line
+            lineHeight += FontGetLineHeight(FontStyle::small);
+
+            return lineHeight;
+        }
+
         void updatePressedTab()
         {
             widgetSetPressedExclusive(
@@ -855,19 +919,6 @@ namespace OpenRCT2::Ui::Windows
             return ThemeGetFlags() & UITHEME_FLAG_USE_ALTERNATIVE_SCENARIO_SELECT_FONT;
         }
 
-        static int32_t GetScenarioListItemSize()
-        {
-            if (!LocalisationService_UseTrueTypeFont())
-                return kTrueFontSize;
-
-            // Scenario title
-            int32_t lineHeight = FontGetLineHeight(FontStyle::medium);
-
-            // 'Completed by' line
-            lineHeight += FontGetLineHeight(FontStyle::small);
-
-            return lineHeight;
-        }
     };
 
     WindowBase* ScenarioselectOpen(ScenarioSelectCallback callback)
@@ -884,8 +935,11 @@ namespace OpenRCT2::Ui::Windows
             return window;
         }
 
+        // As tall as the screen allows, for the rows with an award are high.
+        const ScreenSize size = { std::clamp(ContextGetWidth() - 20, 620, kWindowSize.width),
+                                  std::clamp(ContextGetHeight() - 80, 384, kWindowSize.height) };
         window = windowMgr->Create<ScenarioSelectWindow>(
-            WindowClass::scenarioSelect, {}, kWindowSize, { WindowFlag::autoPosition, WindowFlag::centreScreen }, callback);
+            WindowClass::scenarioSelect, {}, size, { WindowFlag::autoPosition, WindowFlag::centreScreen }, callback);
         return window;
     }
 } // namespace OpenRCT2::Ui::Windows

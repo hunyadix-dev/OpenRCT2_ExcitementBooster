@@ -12,6 +12,7 @@
 #include "../core/DateTime.h"
 #include "../core/Money.hpp"
 #include "../core/StringTypes.h"
+#include "ScenarioDifficulty.h"
 
 #include <memory>
 
@@ -60,6 +61,7 @@ struct ScenarioIndexEntry
     int64_t ObjectiveArg2;  // money or excitement
     uint16_t ObjectiveArg3; // guests or rideID or coasterLength
     ScenarioHighscoreEntry* Highscore = nullptr;
+    uint8_t Awards{}; // a bit for each difficulty it was won on
 
     u8string InternalName; // Untranslated name
     u8string Name;         // Translated name
@@ -90,6 +92,7 @@ struct IScenarioRepository
     virtual const ScenarioIndexEntry* GetByPath(const utf8* path) const = 0;
 
     virtual bool TryRecordHighscore(int32_t language, const utf8* scenarioFileName, money64 companyValue, const utf8* name) = 0;
+    virtual void RecordAward(int32_t language, const utf8* scenarioFileName, OpenRCT2::Scenario::Difficulty difficulty) = 0;
 };
 
 [[nodiscard]] std::unique_ptr<IScenarioRepository> CreateScenarioRepository(OpenRCT2::IPlatformEnvironment& env);
@@ -99,3 +102,4 @@ void ScenarioRepositoryScan();
 [[nodiscard]] size_t ScenarioRepositoryGetCount();
 [[nodiscard]] const ScenarioIndexEntry* ScenarioRepositoryGetByIndex(size_t index);
 [[nodiscard]] bool ScenarioRepositoryTryRecordHighscore(const utf8* scenarioFileName, money64 companyValue, const utf8* name);
+void ScenarioRepositoryRecordAward(const utf8* scenarioFileName, OpenRCT2::Scenario::Difficulty difficulty);

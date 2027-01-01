@@ -10,6 +10,7 @@
 #pragma once
 
 #include "../core/FlagHolder.hpp"
+#include "../interface/ScreenCoords.hpp"
 #include "PaletteType.h"
 #include "WeatherDrawer.h"
 
@@ -45,6 +46,7 @@ namespace OpenRCT2::Ui
 
 namespace OpenRCT2::Drawing
 {
+    struct FullColourImage;
     struct IDrawingContext;
     struct RenderTarget;
 
@@ -74,6 +76,12 @@ namespace OpenRCT2::Drawing
         virtual DrawingEngineFlags GetFlags() = 0;
 
         virtual void InvalidateImage(uint32_t image) = 0;
+
+        // See FullColour.h. False if the engine cannot.
+        virtual bool DrawFullColour(RenderTarget&, const FullColourImage&, const ScreenCoordsXY&)
+        {
+            return false;
+        }
     };
 
     struct IDrawingEngineFactory

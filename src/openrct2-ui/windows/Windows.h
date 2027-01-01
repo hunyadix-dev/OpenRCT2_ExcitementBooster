@@ -18,6 +18,7 @@
 #include <optional>
 #include <string_view>
 
+struct ScenarioIndexEntry;
 struct ScreenCoordsXY;
 struct StringWithArgs;
 struct RideSelection;
@@ -202,6 +203,10 @@ namespace OpenRCT2::Ui::Windows
 
     // Options
     WindowBase* OptionsOpen();
+
+    // DifficultySelect
+    WindowBase* DifficultySelectOpen(const ScenarioIndexEntry& scenario, std::function<void(std::string_view)> callback);
+    void DifficultySelectInputKey(WindowBase* w, uint32_t keycode);
 
     // OverwritePrompt
     WindowBase* WindowOverwritePromptOpen(

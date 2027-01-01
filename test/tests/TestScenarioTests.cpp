@@ -16,15 +16,23 @@
 #include <openrct2/GameState.h>
 #include <openrct2/OpenRCT2.h>
 #include <openrct2/actions/GameActionRunner.h>
+#include <openrct2/actions/cheats/CheatSetAction.h>
 #include <openrct2/actions/ride/RideCreateAction.h>
 #include <openrct2/actions/track/TrackPlaceAction.h>
+#include <openrct2/entity/EntityList.h>
+#include <openrct2/entity/Guest.h>
 #include <openrct2/management/MarketingOpportunity.h>
 #include <openrct2/management/Research.h>
 #include <openrct2/management/ResearchTree.h>
 #include <openrct2/object/ObjectManager.h>
+#include <openrct2/park/ParkFile.h>
 #include <openrct2/ride/Ride.h>
 #include <openrct2/ride/RideData.h>
 #include <openrct2/ride/RideManager.hpp>
+#include <openrct2/ride/RidePricing.h>
+#include <openrct2/ride/ShopPricing.h>
+#include <openrct2/scenario/Scenario.h>
+#include <openrct2/scenario/ScenarioRepository.h>
 #include <openrct2/scenario/ScenarioSources.h>
 #include <openrct2/world/Park.h>
 
@@ -54,9 +62,18 @@ TEST(TestScenarioTests, rides_with_nearly_fulfilled_opportunities)
     EXPECT_TRUE(MarketingOpportunityIsPossible(gameState, *MarketingOpportunityFind("lake")));
 
     const auto rides = RideManager(gameState);
-    EXPECT_EQ(rides.size(), 5u); // with the cinema
+    EXPECT_EQ(rides.size(), 9u); // with the cinema, the partner attractions and their stalls
     for (const auto& ride : rides)
         EXPECT_EQ(ride.status, RideStatus::open) << ride.getName();
+
+    // Chips next to the burgers and a Log Flume near the T-shirts make both sell for more.
+    for (const auto& [item, amount] : { std::pair{ ShopItem::burger, 0.20_GBP }, { ShopItem::tShirt, 0.50_GBP } })
+    {
+        auto shop = std::find_if(
+            rides.begin(), rides.end(), [item](const Ride& ride) { return ShopGetItems(ride) == std::vector{ item }; });
+        ASSERT_NE(shop, rides.end());
+        EXPECT_EQ(ShopGetPartnerAmount(ShopGetPartners(*shop), item), amount);
+    }
 
     for (const std::string_view key : { "horse", "lamplight", "woods", "chariot" })
     {
@@ -118,6 +135,34 @@ TEST(TestScenarioTests, rides_with_nearly_fulfilled_opportunities)
     }
 }
 
+// The path has to reach the edge of the map, or guests on their way home stay on it forever.
+TEST(TestScenarioTests, guests_can_go_home)
+{
+    const auto path = std::filesystem::path(__FILE__).parent_path() / "../../data/scenario/test_scenario.park";
+    gOpenRCT2Headless = true;
+    gOpenRCT2NoGraphics = true;
+    auto context = CreateContext();
+    ASSERT_TRUE(context->Initialise());
+    ASSERT_TRUE(context->LoadParkFromFile(path.string(), false, true));
+    const auto countLeaving = [] {
+        int32_t count = 0;
+        for (const auto* guest : EntityList<Guest>())
+            count += guest->peepFlags.has(PeepFlag::leavingPark);
+        return count;
+    };
+    for (auto* guest : EntityList<Guest>())
+    {
+        if (!guest->outsideOfPark)
+            guest->peepFlags.set(PeepFlag::leavingPark);
+    }
+    const auto everyone = countLeaving();
+    EXPECT_GE(everyone, 10);
+    for (int32_t i = 0; i < 12000 && countLeaving() > 0; i++)
+        gameStateUpdateLogic();
+    // One or two can still be on their way.
+    EXPECT_LE(countLeaving(), everyone / 10);
+}
+
 TEST(TestScenarioTests, comes_before_forest_frontiers)
 {
     SourceDescriptor test, forest;
@@ -126,4 +171,110 @@ TEST(TestScenarioTests, comes_before_forest_frontiers)
     EXPECT_EQ(test.source, forest.source);
     EXPECT_EQ(test.category, forest.category);
     EXPECT_LT(test.index, forest.index);
+}
+
+// A difficulty is chosen for one start, kept in the save, and changes the prices; winning earns its award.
+class DifficultyTests : public testing::Test
+{
+protected:
+    void SetUp() override
+    {
+        std::filesystem::remove_all(_userDir);
+        std::filesystem::create_directories(_userDir);
+        gCustomUserDataPath = _userDir;
+        gOpenRCT2Headless = true;
+        gOpenRCT2NoGraphics = true;
+        _context = CreateContext();
+        ASSERT_TRUE(_context->Initialise());
+    }
+
+    void TearDown() override
+    {
+        _context.reset();
+        gCustomUserDataPath = {};
+        std::filesystem::remove_all(_userDir);
+    }
+
+    void start(Scenario::Difficulty difficulty)
+    {
+        const auto path = std::filesystem::path(__FILE__).parent_path() / "../../data/scenario/test_scenario.park";
+        Scenario::SetNextDifficulty(difficulty);
+        ASSERT_TRUE(_context->LoadParkFromFile(path.string(), false, true));
+        getGameState().scenarioFileName = "test_scenario.park";
+        getGameState().park.companyValue = 1000.00_GBP;
+    }
+
+    int32_t awards()
+    {
+        ScenarioRepositoryScan();
+        for (size_t i = 0; i < ScenarioRepositoryGetCount(); i++)
+        {
+            const auto* entry = ScenarioRepositoryGetByIndex(i);
+            if (std::filesystem::path(entry->Path).filename() == "test_scenario.park")
+                return entry->Awards;
+        }
+        return -1;
+    }
+
+    std::string _userDir = (std::filesystem::temp_directory_path() / "openrct2-difficulty-tests").string();
+    std::unique_ptr<IContext> _context;
+};
+
+TEST_F(DifficultyTests, is_for_one_start_and_sets_prices)
+{
+    for (uint8_t i = 0; i < Scenario::kNumDifficulties; i++)
+    {
+        start(static_cast<Scenario::Difficulty>(i));
+        EXPECT_EQ(static_cast<uint8_t>(getGameState().difficulty), i);
+        EXPECT_EQ(GetPriceDifficultyPercent(), kPriceDifficultyPercent[i]);
+    }
+    const auto path = std::filesystem::path(__FILE__).parent_path() / "../../data/scenario/test_scenario.park";
+    ASSERT_TRUE(_context->LoadParkFromFile(path.string(), false, true));
+    EXPECT_EQ(getGameState().difficulty, Scenario::Difficulty::normal);
+}
+
+TEST_F(DifficultyTests, is_kept_in_the_save)
+{
+    start(Scenario::Difficulty::hard);
+    auto& gameState = getGameState();
+    gameState.wereCheatsUsed = true;
+    gameState.hasScenarioAward = true;
+    const auto save = (std::filesystem::path(_userDir) / "saved.park").string();
+    ParkFileExporter().Export(gameState, save, kParkFileSaveCompressionLevel);
+
+    start(Scenario::Difficulty::casual);
+    ASSERT_TRUE(_context->LoadParkFromFile(save));
+    EXPECT_EQ(gameState.difficulty, Scenario::Difficulty::hard);
+    EXPECT_TRUE(gameState.wereCheatsUsed);
+    EXPECT_TRUE(gameState.hasScenarioAward);
+
+    // A park from before there were difficulties
+    start(Scenario::Difficulty::hard);
+    const auto old = TestData::GetParkPath("bpb.sv6");
+    ASSERT_TRUE(_context->LoadParkFromFile(old));
+    EXPECT_EQ(gameState.difficulty, Scenario::Difficulty::normal);
+    EXPECT_FALSE(gameState.wereCheatsUsed);
+    EXPECT_FALSE(gameState.hasScenarioAward);
+}
+
+TEST_F(DifficultyTests, winning_earns_only_its_own_award)
+{
+    using enum Scenario::Difficulty;
+    start(hard);
+    EXPECT_EQ(awards(), 0);
+    ScenarioSuccess(getGameState());
+    EXPECT_TRUE(getGameState().hasScenarioAward);
+    EXPECT_EQ(awards(), Scenario::AwardBit(hard));
+    start(casual);
+    EXPECT_FALSE(getGameState().hasScenarioAward);
+    ScenarioSuccess(getGameState());
+    EXPECT_EQ(awards(), Scenario::AwardBit(hard) | Scenario::AwardBit(casual));
+
+    // Not with cheats, though the win still counts.
+    start(easy);
+    const auto cheat = GameActions::CheatSetAction(CheatType::winScenario);
+    EXPECT_EQ(GameActions::ExecuteNested(&cheat, getGameState()).error, GameActions::Status::ok);
+    EXPECT_NE(getGameState().scenarioCompletedCompanyValue, kMoney64Undefined);
+    EXPECT_FALSE(getGameState().hasScenarioAward);
+    EXPECT_EQ(awards(), Scenario::AwardBit(hard) | Scenario::AwardBit(casual));
 }

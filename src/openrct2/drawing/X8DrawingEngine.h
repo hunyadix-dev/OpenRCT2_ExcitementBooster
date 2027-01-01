@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include "FullColour.h"
 #include "IDrawingContext.h"
 #include "IDrawingEngine.h"
 #include "InvalidationGrid.h"
@@ -69,6 +70,7 @@ namespace OpenRCT2
             X8WeatherDrawer _weatherDrawer;
             X8DrawingContext* _drawingContext;
             InvalidationGrid _invalidationGrid;
+            FullColourLayer _fullColour;
 
         public:
             explicit X8DrawingEngine(Ui::IUiContext& uiContext);
@@ -106,6 +108,7 @@ namespace OpenRCT2
             RenderTarget* getRT() override;
             DrawingEngineFlags GetFlags() override;
             void InvalidateImage(uint32_t image) override;
+            bool DrawFullColour(RenderTarget& rt, const FullColourImage& image, const ScreenCoordsXY& pos) override;
 
         protected:
             void ConfigureBits(uint32_t width, uint32_t height, uint32_t pitch);

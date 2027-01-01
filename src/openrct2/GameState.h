@@ -18,6 +18,7 @@
 #include "management/ResearchTree.h"
 #include "ride/Ride.h"
 #include "ride/RideRatings.h"
+#include "scenario/ScenarioDifficulty.h"
 #include "scenario/ScenarioOptions.h"
 #include "scenes/editor/EditorStep.h"
 #include "world/Banner.h"
@@ -48,6 +49,9 @@ namespace OpenRCT2
 
         uint32_t nextGuestNumber;
 
+        Scenario::Difficulty difficulty{ Scenario::Difficulty::normal };
+        bool wereCheatsUsed{};   // then winning earns no award
+        bool hasScenarioAward{}; // the scenario was won without them
         money64 scenarioCompletedCompanyValue;
         money64 scenarioCompanyValueRecord;
         random_engine_t scenarioRand;

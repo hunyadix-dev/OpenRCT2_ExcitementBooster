@@ -17,6 +17,7 @@
 #include "../core/File.h"
 #include "../core/FileIndex.hpp"
 #include "../core/FileStream.h"
+#include "../core/Json.hpp"
 #include "../core/MemoryStream.h"
 #include "../core/Numerics.hpp"
 #include "../core/Path.hpp"
@@ -29,6 +30,9 @@
 #include "ScenarioCategory.h"
 #include "ScenarioSources.h"
 
+#include <algorithm>
+#include <array>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -278,11 +282,14 @@ class ScenarioRepository final : public IScenarioRepository
 {
 private:
     static constexpr uint32_t HighscoreFileVersion = 2;
+    static constexpr std::array<std::string_view, Scenario::kNumDifficulties> kDifficultyKeys = { "casual", "easy", "normal",
+                                                                                                  "hard" };
 
     IPlatformEnvironment& _env;
     ScenarioFileIndex const _fileIndex;
     std::vector<ScenarioIndexEntry> _scenarios;
     std::vector<ScenarioHighscoreEntry*> _highscores;
+    std::map<std::string, uint8_t> _awards; // in a file of its own, so that the original game can still read the highscores
 
 public:
     explicit ScenarioRepository(IPlatformEnvironment& env)
@@ -313,6 +320,8 @@ public:
         LoadScores();
         LoadLegacyScores();
         AttachHighscores();
+        LoadAwards();
+        AttachAwards();
     }
 
     size_t GetCount() const override
@@ -381,32 +390,7 @@ public:
         // not getting recorded, see #4951.
         Scan(language);
 
-        ScenarioIndexEntry* scenario = GetByFilename(scenarioFileName);
-
-        if (scenario == nullptr)
-        {
-            const std::string scenarioBaseName = Path::GetFileNameWithoutExtension(scenarioFileName);
-            const std::string scenarioExtension = Path::GetExtension(scenarioFileName);
-
-            // Check if this is an RCTC scenario that corresponds to a known RCT1/2 scenario or vice versa, see #12626
-            if (String::iequals(scenarioExtension, ".sea"))
-            {
-                // Get scenario using RCT2 style name of RCTC scenario
-                scenario = GetByFilename((scenarioBaseName + ".sc6").c_str());
-            }
-            else if (String::iequals(scenarioExtension, ".sc6"))
-            {
-                // Get scenario using RCTC style name of RCT2 scenario
-                scenario = GetByFilename((scenarioBaseName + ".sea").c_str());
-            }
-            // GameState_t::scenarioFileName .Park scenarios is the full file path instead of just <scenarioName.park>, so need
-            // to convert
-            else if (String::iequals(scenarioExtension, ".park"))
-            {
-                scenario = GetByFilename((scenarioBaseName + ".park").c_str());
-            }
-        }
-
+        ScenarioIndexEntry* scenario = FindPlayed(scenarioFileName);
         if (scenario != nullptr)
         {
             // Check if record company value has been broken or the highscore is the same but no name is registered
@@ -437,7 +421,113 @@ public:
         return false;
     }
 
+    void RecordAward(int32_t language, const utf8* scenarioFileName, Scenario::Difficulty difficulty) override
+    {
+        Scan(language);
+        auto* scenario = FindPlayed(scenarioFileName);
+        if (scenario == nullptr || (scenario->Awards & Scenario::AwardBit(difficulty)))
+            return;
+        scenario->Awards |= Scenario::AwardBit(difficulty);
+        _awards[GetAwardKey(*scenario)] = scenario->Awards;
+        SaveAwards();
+    }
+
 private:
+    // The file name without its extension: RCT Classic has the same scenarios with another one.
+    static std::string GetAwardKey(const ScenarioIndexEntry& scenario)
+    {
+        return String::toUpper(Path::GetFileNameWithoutExtension(scenario.Path));
+    }
+
+    void LoadAwards()
+    {
+        const auto path = _env.GetFilePath(PathId::scenarioAwards);
+        if (!File::Exists(path))
+            return;
+        try
+        {
+            const auto file = Json::ReadFromFile(path);
+            _awards.clear();
+            for (const auto& [key, names] : file.items())
+            {
+                for (const auto& name : names)
+                {
+                    const auto it = std::find(kDifficultyKeys.begin(), kDifficultyKeys.end(), Json::GetString(name));
+                    if (it != kDifficultyKeys.end())
+                        _awards[key] |= 1 << std::distance(kDifficultyKeys.begin(), it);
+                }
+            }
+        }
+        catch (const std::exception&)
+        {
+            Console::Error::WriteLine("Error reading scenario awards.");
+        }
+    }
+
+    void SaveAwards()
+    {
+        const auto path = _env.GetFilePath(PathId::scenarioAwards);
+        try
+        {
+            auto file = json_t::object();
+            for (const auto& [key, awards] : _awards)
+            {
+                auto names = json_t::array();
+                for (size_t i = 0; i < kDifficultyKeys.size(); i++)
+                {
+                    if (awards & (1 << i))
+                        names.push_back(std::string(kDifficultyKeys[i]));
+                }
+                file[key] = names;
+            }
+            Json::WriteToFile(path, file);
+        }
+        catch (const std::exception&)
+        {
+            Console::Error::WriteLine("Unable to save scenario awards to '%s'", path.c_str());
+        }
+    }
+
+    void AttachAwards()
+    {
+        for (auto& scenario : _scenarios)
+        {
+            const auto it = _awards.find(GetAwardKey(scenario));
+            scenario.Awards = it == _awards.end() ? 0 : it->second;
+        }
+    }
+
+    ScenarioIndexEntry* FindPlayed(const utf8* scenarioFileName)
+    {
+        ScenarioIndexEntry* scenario = GetByFilename(scenarioFileName);
+
+        if (scenario == nullptr)
+        {
+            const std::string scenarioBaseName = Path::GetFileNameWithoutExtension(scenarioFileName);
+            const std::string scenarioExtension = Path::GetExtension(scenarioFileName);
+
+            // Check if this is an RCTC scenario that corresponds to a known RCT1/2 scenario or vice versa, see #12626
+            if (String::iequals(scenarioExtension, ".sea"))
+            {
+                // Get scenario using RCT2 style name of RCTC scenario
+                scenario = GetByFilename((scenarioBaseName + ".sc6").c_str());
+            }
+            else if (String::iequals(scenarioExtension, ".sc6"))
+            {
+                // Get scenario using RCTC style name of RCT2 scenario
+                scenario = GetByFilename((scenarioBaseName + ".sea").c_str());
+            }
+            // GameState_t::scenarioFileName .Park scenarios is the full file path instead of just <scenarioName.park>, so need
+            // to convert
+            else if (String::iequals(scenarioExtension, ".park"))
+            {
+                scenario = GetByFilename((scenarioBaseName + ".park").c_str());
+            }
+        }
+
+        return scenario;
+    }
+
     ScenarioIndexEntry* GetByFilename(u8string_view filename)
     {
         for (auto& scenario : _scenarios)
@@ -741,4 +831,9 @@ bool ScenarioRepositoryTryRecordHighscore(const utf8* scenarioFileName, money64 
 {
     IScenarioRepository* repo = GetScenarioRepository();
     return repo->TryRecordHighscore(LocalisationService_GetCurrentLanguage(), scenarioFileName, companyValue, name);
+}
+
+void ScenarioRepositoryRecordAward(const utf8* scenarioFileName, Scenario::Difficulty difficulty)
+{
+    GetScenarioRepository()->RecordAward(LocalisationService_GetCurrentLanguage(), scenarioFileName, difficulty);
 }

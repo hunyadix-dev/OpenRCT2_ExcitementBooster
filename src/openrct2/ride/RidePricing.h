@@ -10,6 +10,7 @@
 #pragma once
 
 #include "../core/Money.hpp"
+#include "../scenario/ScenarioDifficulty.h"
 #include "RideRatings.h"
 
 #include <array>
@@ -20,17 +21,9 @@ namespace OpenRCT2
     struct GameState_t;
     struct Ride;
 
-    // How much of the most guests accept a ticket costs, in percent. Choosing a difficulty for a scenario comes later; until
-    // then every park plays as normal.
-    enum class PriceDifficulty : uint8_t
-    {
-        casual,
-        easy,
-        normal,
-        hard,
-    };
-    constexpr std::array<int32_t, 4> kPriceDifficultyPercent = { 75, 65, 55, 50 };
-    PriceDifficulty GetPriceDifficulty();
+    // How much of the most guests accept a ticket costs, in percent, by difficulty.
+    constexpr std::array<int32_t, Scenario::kNumDifficulties> kPriceDifficultyPercent = { 75, 65, 55, 50 };
+    int32_t GetPriceDifficultyPercent();
 
     enum class AdmissionExtraType : uint8_t
     {

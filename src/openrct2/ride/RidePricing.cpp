@@ -31,9 +31,9 @@ namespace OpenRCT2
 
     bool gAutomaticRidePrices = true;
 
-    PriceDifficulty GetPriceDifficulty()
+    int32_t GetPriceDifficultyPercent()
     {
-        return PriceDifficulty::normal;
+        return kPriceDifficultyPercent[static_cast<size_t>(getGameState().difficulty)];
     }
 
     int32_t AdmissionPrice::worth(const std::array<int32_t, 3>& change) const
@@ -133,7 +133,7 @@ namespace OpenRCT2
 
     AdmissionPrice RideCalculateAdmissionPrice(const Ride& ride)
     {
-        return RideCalculateAdmissionPrice(ride, kPriceDifficultyPercent[static_cast<size_t>(GetPriceDifficulty())]);
+        return RideCalculateAdmissionPrice(ride, GetPriceDifficultyPercent());
     }
 
     money64 RideGetHighestAcceptedPrice(const Ride& ride)
@@ -156,7 +156,7 @@ namespace OpenRCT2
         money64 price = 0;
         if (!RideIsFree(ride) && RideHasRatings(ride))
         {
-            const auto percent = kPriceDifficultyPercent[static_cast<size_t>(GetPriceDifficulty())];
+            const auto percent = GetPriceDifficultyPercent();
             price = calculateAdmissionPrice(ride, percent, hasSameType).total;
         }
         if (ride.price[0] == price)

@@ -3906,6 +3906,64 @@ STR_7120    :At {COMMA16}°F or less
 STR_7121    :While it is raining or snowing heavily
 STR_7122    :{CURRENCY2DP} per hour
 STR_7130    :Guests like to munch on popcorn while watching something exciting.
+STR_7131    :One big splash, and everyone is looking for a dry T-shirt.
+STR_7132    :Not everyone dares to ride a giga coaster. The T-shirt proves that you did.
+STR_7133    :There is not much shade out on the lake.
+STR_7134    :The view goes on for miles, if the sun is not in your eyes.
+STR_7135    :Every driver looks a little faster in sunglasses.
+STR_7136    :Just a few more coins and they get the map for the maze too. It is not cheating, it is called “competitive edge”.
+STR_7137    :After all those ghosts, it is good to have something soft to hold on to.
+STR_7138    :Some of the creatures outside the porthole looked very huggable.
+STR_7139    :The show is over, but a balloon keeps a little of the circus with you.
+STR_7140    :Nothing warms up a soaked guest like a cup of hot coffee.
+STR_7141    :A fast run down the mountain, then a hot chocolate: almost a winter holiday.
+STR_7142    :After something salty, guests go for the bigger cup.
+STR_7143    :After a flight to faraway lands, guests are curious about faraway fruit.
+STR_7144    :We can offer energy lemonade and hold time trials. Rivalry is thirsty work.
+STR_7145    :After all that spinning, the stomach asks for something simple and watery.
+STR_7146    :Tea served in a mini flying-saucer-shaped cup. Nice souvenir and reduces waste. Guests still need to throw away the plastic spoon and cup warmer...
+STR_7147    :With a handful of chips from next door, a burger becomes a whole menu.
+STR_7148    :A cold drink on the tray, and lunch is complete.
+STR_7149    :Chicken and chips share a basket, and friends share the basket.
+STR_7150    :Nuggets are a snack. Nuggets with chips are lunch.
+STR_7151    :We can ask the boat hire staff to sing Italian operas, so that it feels like Venice. They may refuse, but we have the songs on vinyl.
+STR_7152    :A pizza is made for sharing, and so is a pitcher of iced tea.
+STR_7153    :A sausage straight from the grill: this is how lumberjacks end their day.
+STR_7154    :Without the smell of grilled sausages, a monster truck rally is just traffic.
+STR_7155    :You can hold a hot dog in one hand and cheer on the racers with the other.
+STR_7156    :A sandwich packed for the journey turns the trip into a picnic.
+STR_7157    :We can strategically place some tasty breaded fish next to the obstacles. Would the riders notice?
+STR_7158    :A bowl of hot soup is just the thing for hands that got cold on the river.
+STR_7159    :A trip through the old mine ends as it did for the miners: with a hearty bowl of soup.
+STR_7160    :A cup of soybean milk is a gentle partner for a bowl of spicy noodles.
+STR_7161    :Salty noodles and sweet star fruit bring out the best in each other.
+STR_7162    :Cloud shaped floss... They make for very cute photos with the real ones in the background.
+STR_7163    :Ghost stories and toffee apples belong to the same autumn evening.
+STR_7164    :For the lovers of old-school vibes.
+STR_7165    :Some guests swear by dipping their doughnut into coffee.
+STR_7166    :There is always time for a cookie before the next train leaves.
+STR_7167    :After a corkscrew, guests feel a certain sympathy for the pretzel.
+STR_7168    :Boat Hire with Rowing Boats
+STR_7169    :Boat Hire with Jet Skis
+STR_7170    :Choose a difficulty
+STR_7171    :Casual
+STR_7172    :Easy
+STR_7173    :Normal
+STR_7174    :Hard
+STR_7175    :A relaxed day out. Guests are in a generous mood.
+STR_7176    :Guests spend gladly, but they do look at the price.
+STR_7177    :Every ride and stall has to earn its keep.
+STR_7178    :Only the best-run parks make a fortune.
+STR_7179    :Profits
+STR_7180    :{COMMA32}%
+STR_7181    :You cannot change this later.
+STR_7182    :Back
+STR_7183    :Start
+STR_7184    :Difficulty: {STRINGID}
+STR_7185    :{STRINGID} award
+STR_7186    :Cheats were used in this park, so it earns no award.
+STR_7187    :Congratulations! You achieved your objective on {STRINGID}, with a company value of {CURRENCY}.
+STR_7188    :Highest difficulty completed:
 STR_7940    :Research tree
 STR_7941    :Transport
 STR_7942    :Coasters

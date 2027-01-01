@@ -154,6 +154,7 @@ namespace OpenRCT2::Config
         bool touchEnhancements;
         UiStyle uiStyle;
         bool researchShowAbsent; // grey cards for rides the park does not have
+        int32_t lastDifficulty;
     };
 
     struct Sound

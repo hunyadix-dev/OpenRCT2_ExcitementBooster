@@ -50,6 +50,7 @@
 #include "ScenarioRepository.h"
 
 #include <chrono>
+#include <utility>
 
 using namespace OpenRCT2;
 using namespace OpenRCT2::Scenario;
@@ -62,8 +63,19 @@ bool gAllowEarlyCompletionInNetworkPlay;
 
 static void ScenarioCheckObjective(GameState_t& gameState);
 
+static Scenario::Difficulty _nextDifficulty = Scenario::Difficulty::normal;
+
+void Scenario::SetNextDifficulty(Difficulty difficulty)
+{
+    _nextDifficulty = difficulty;
+}
+
 void ScenarioBegin(GameState_t& gameState)
 {
+    gameState.difficulty = std::exchange(_nextDifficulty, Scenario::Difficulty::normal);
+    gameState.wereCheatsUsed = false;
+    gameState.hasScenarioAward = false;
+
     GameLoadInit(); // NB: calls `setActiveScene`
     // A scenario can start with something already being researched.
     auto researchTree = std::move(gameState.researchTree);
@@ -177,6 +189,10 @@ void ScenarioSuccess(GameState_t& gameState)
 
     gameState.scenarioCompletedCompanyValue = companyValue;
     PeepApplause();
+
+    gameState.hasScenarioAward = !gameState.wereCheatsUsed;
+    if (gameState.hasScenarioAward)
+        ScenarioRepositoryRecordAward(gameState.scenarioFileName.c_str(), gameState.difficulty);
 
     if (ScenarioRepositoryTryRecordHighscore(gameState.scenarioFileName.c_str(), companyValue, nullptr))
     {

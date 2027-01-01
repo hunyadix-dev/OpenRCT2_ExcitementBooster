@@ -90,6 +90,7 @@ namespace OpenRCT2
         research                = 0x08,
         notifications           = 0x09,
         marketingOpportunities  = 0x0A,
+        difficulty              = 0x0B,
         interface               = 0x20,
         titles                  = 0x30,
         entities                = 0x31,
@@ -217,6 +218,7 @@ namespace OpenRCT2
             ReadWriteClimateChunk(gameState, os);
             ReadWriteResearchChunk(gameState, os);
             ReadWriteMarketingOpportunitiesChunk(gameState, os);
+            ReadWriteDifficultyChunk(gameState, os);
             ReadWriteNotificationsChunk(gameState.park.newsItems, os);
             ReadWriteInterfaceChunk(gameState, os);
             ReadWriteCheatsChunk(gameState, os);
@@ -261,6 +263,7 @@ namespace OpenRCT2
             ReadWriteClimateChunk(gameState, os);
             ReadWriteResearchChunk(gameState, os);
             ReadWriteMarketingOpportunitiesChunk(gameState, os);
+            ReadWriteDifficultyChunk(gameState, os);
             ReadWriteNotificationsChunk(gameState.park.newsItems, os);
             ReadWriteInterfaceChunk(gameState, os);
             ReadWriteCheatsChunk(gameState, os);
@@ -1198,6 +1201,24 @@ namespace OpenRCT2
                         return true;
                     });
                 });
+        }
+
+        void ReadWriteDifficultyChunk(GameState_t& gameState, OrcaStream& os)
+        {
+            // Parks from before there were difficulties have no such chunk.
+            if (os.getMode() == OrcaStream::Mode::reading)
+            {
+                gameState.difficulty = Scenario::Difficulty::normal;
+                gameState.wereCheatsUsed = false;
+                gameState.hasScenarioAward = false;
+            }
+            os.readWriteChunk(ParkFileChunkType::difficulty, [&gameState](OrcaStream::ChunkStream& cs) {
+                cs.readWrite(gameState.difficulty);
+                cs.readWrite(gameState.wereCheatsUsed);
+                cs.readWrite(gameState.hasScenarioAward);
+                if (gameState.difficulty > Scenario::Difficulty::hard)
+                    gameState.difficulty = Scenario::Difficulty::normal;
+            });
         }
 
         void ReadWriteMarketingOpportunitiesChunk(GameState_t& gameState, OrcaStream& os)

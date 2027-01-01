@@ -26,12 +26,14 @@
 #include "InvalidationGrid.h"
 #include "LightFX.h"
 #include "Line.h"
+#include "Palette.h"
 #include "TTF.h"
 #include "WeatherDrawer.h"
 
 #include <algorithm>
 #include <cassert>
 #include <cstring>
+#include <vector>
 
 using namespace OpenRCT2;
 using namespace OpenRCT2::Drawing;
@@ -191,6 +193,7 @@ void X8DrawingEngine::PaintWindows()
     if (gPaintForceRedraw)
     {
         WindowUpdateAllViewports();
+        _fullColour.forget(0, 0, _width, _height);
         WindowDrawAll(_mainRT, 0, 0, _width, _height);
     }
     else
@@ -250,7 +253,20 @@ void X8DrawingEngine::CopyRect(int32_t x, int32_t y, int32_t width, int32_t heig
 
 std::string X8DrawingEngine::Screenshot()
 {
-    return ScreenshotDumpPNG(_mainRT);
+    if (_fullColour.isEmpty())
+        return ScreenshotDumpPNG(_mainRT);
+
+    std::vector<uint8_t> pixels(_bitsSize * 4);
+    const auto put = [&](size_t i, const BGRAColour& colour) {
+        pixels[i * 4] = colour.red;
+        pixels[i * 4 + 1] = colour.green;
+        pixels[i * 4 + 2] = colour.blue;
+        pixels[i * 4 + 3] = 255;
+    };
+    for (size_t i = 0; i < _bitsSize; i++)
+        put(i, gPalette[EnumValue(_bits[i])]);
+    _fullColour.show(_bits, [&](int32_t x, int32_t y, const BGRAColour& colour) { put(y * _pitch + x, colour); });
+    return ScreenshotDumpPNG32(_width, _height, pixels);
 }
 
 IDrawingContext* X8DrawingEngine::GetDrawingContext()
@@ -271,6 +287,15 @@ DrawingEngineFlags X8DrawingEngine::GetFlags()
 void X8DrawingEngine::InvalidateImage([[maybe_unused]] uint32_t image)
 {
     // Not applicable for this engine
+}
+
+bool X8DrawingEngine::DrawFullColour(RenderTarget& rt, const FullColourImage& image, const ScreenCoordsXY& pos)
+{
+    // Only on the screen itself, which has the layer beside it.
+    if (rt.bits < _bits || rt.bits >= _bits + _bitsSize || rt.zoom_level != ZoomLevel{ 0 })
+        return false;
+    _fullColour.draw(rt, _bits, image, pos);
+    return true;
 }
 
 RenderTarget* X8DrawingEngine::getRT()
@@ -327,6 +352,7 @@ void X8DrawingEngine::ConfigureBits(uint32_t width, uint32_t height, uint32_t pi
     rt->height = height;
     rt->pitch = _pitch - width;
 
+    _fullColour.resize(width, height);
     ConfigureDirtyGrid();
 
     if (LightFx::IsAvailable())
@@ -359,6 +385,7 @@ void X8DrawingEngine::DrawDirtyBlocks(int32_t left, int32_t top, int32_t right, 
 {
     // Draw region
     OnDrawDirtyBlock(left, top, right, bottom);
+    _fullColour.forget(left, top, right, bottom);
     WindowDrawAll(_mainRT, left, top, right, bottom);
 }
 

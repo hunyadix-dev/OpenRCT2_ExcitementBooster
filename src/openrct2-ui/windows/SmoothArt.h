@@ -278,10 +278,10 @@ namespace OpenRCT2::Ui::Windows::SmoothArt
     // The build panel's picture of a ride or stall, by the object that stands for it in the research trees; of the
     // vehicles the park has for it, the first. Nothing when the park does not have it.
     inline std::optional<ImageId> BuildPanelPicture(
-        std::string_view faceObject, int32_t size, PaletteIndex background, Look look = Look::normal)
+        std::string_view faceObject, int32_t size, PaletteIndex background, Look look = Look::normal, bool isExact = false)
     {
         const auto slot = ResearchLayoutFindSlot(OpenRCT2::Research::EntryType::ride, kRideTypeNull, faceObject);
-        const auto key = "build-panel-" + std::string(faceObject);
+        const auto key = (isExact ? "build-panel-exact-" : "build-panel-") + std::string(faceObject);
         if (const auto found = Find(PictureKey(key, size, look, background)))
             return found;
         auto& objectManager = GetContext()->GetObjectManager();
@@ -291,7 +291,8 @@ namespace OpenRCT2::Ui::Windows::SmoothArt
             if (object == nullptr)
                 continue;
             const auto rideType = object->GetEntry().GetFirstNonNullRideType();
-            if (ResearchLayoutFindSlot(OpenRCT2::Research::EntryType::ride, rideType, object->GetIdentifier()) != slot)
+            const auto id = object->GetIdentifier();
+            if (isExact ? id != faceObject : ResearchLayoutFindSlot(OpenRCT2::Research::EntryType::ride, rideType, id) != slot)
                 continue;
             const auto image = object->GetPreviewImage(rideType);
             if (image != kImageIndexUndefined)

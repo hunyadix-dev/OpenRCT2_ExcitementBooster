@@ -75,6 +75,7 @@
     <ClInclude Include="interface\InGameConsole.h" />
     <ClInclude Include="interface\LandTool.h" />
     <ClInclude Include="interface\Objective.h" />
+    <ClInclude Include="interface\ScenarioAward.h" />
     <ClInclude Include="interface\Theme.h" />
     <ClInclude Include="interface\ViewportInteraction.h" />
     <ClInclude Include="interface\ViewportQuery.h" />
@@ -147,6 +148,7 @@
     <ClCompile Include="interface\InGameConsole.cpp" />
     <ClCompile Include="interface\LandTool.cpp" />
     <ClCompile Include="interface\Objective.cpp" />
+    <ClCompile Include="interface\ScenarioAward.cpp" />
     <ClCompile Include="interface\Theme.cpp" />
     <ClCompile Include="interface\ViewportInteraction.cpp" />
     <ClCompile Include="interface\ViewportQuery.cpp" />
@@ -187,6 +189,7 @@
     <ClCompile Include="windows\DebugPaint.cpp" />
     <ClCompile Include="windows\DemolishRidePrompt.cpp" />
     <ClCompile Include="windows\Dropdown.cpp" />
+    <ClCompile Include="windows\DifficultySelect.cpp" />
     <ClCompile Include="windows\EditorInventionsList.cpp" />
     <ClCompile Include="windows\EditorObjectSelection.cpp" />
     <ClCompile Include="windows\EditorParkEntrance.cpp" />
