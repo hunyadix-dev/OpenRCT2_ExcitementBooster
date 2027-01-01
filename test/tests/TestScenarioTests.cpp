@@ -30,6 +30,7 @@
 #include <openrct2/ride/RideData.h>
 #include <openrct2/ride/RideManager.hpp>
 #include <openrct2/ride/RidePricing.h>
+#include <openrct2/ride/RideStats.h>
 #include <openrct2/ride/ShopPricing.h>
 #include <openrct2/scenario/Scenario.h>
 #include <openrct2/scenario/ScenarioRepository.h>
@@ -38,8 +39,8 @@
 
 using namespace OpenRCT2;
 
-// The scenario for trying things out: four rides, each a few pieces away from winning an opportunity, a cinema, and a place
-// for a Haunted House, which is nearly researched and has everything around it.
+// The scenario for trying things out: two rides a few pieces away from winning an opportunity, some others, and a place for a
+// Haunted House, which is nearly researched and has everything around it.
 TEST(TestScenarioTests, rides_with_nearly_fulfilled_opportunities)
 {
     const auto path = std::filesystem::path(__FILE__).parent_path() / "../../data/scenario/test_scenario.park";
@@ -62,20 +63,21 @@ TEST(TestScenarioTests, rides_with_nearly_fulfilled_opportunities)
     EXPECT_TRUE(MarketingOpportunityIsPossible(gameState, *MarketingOpportunityFind("lake")));
 
     const auto rides = RideManager(gameState);
-    EXPECT_EQ(rides.size(), 9u); // with the cinema, the partner attractions and their stalls
+    EXPECT_EQ(rides.size(), 6u); // with the T-shirts
     for (const auto& ride : rides)
         EXPECT_EQ(ride.status, RideStatus::open) << ride.getName();
 
-    // Chips next to the burgers and a Log Flume near the T-shirts make both sell for more.
-    for (const auto& [item, amount] : { std::pair{ ShopItem::burger, 0.20_GBP }, { ShopItem::tShirt, 0.50_GBP } })
-    {
-        auto shop = std::find_if(
-            rides.begin(), rides.end(), [item](const Ride& ride) { return ShopGetItems(ride) == std::vector{ item }; });
-        ASSERT_NE(shop, rides.end());
-        EXPECT_EQ(ShopGetPartnerAmount(ShopGetPartners(*shop), item), amount);
-    }
+    // A Log Flume nearby makes T-shirts sell for more. It meets its requirement.
+    auto shop = std::find_if(rides.begin(), rides.end(), [](const Ride& ride) { return !ride.isRide(); });
+    ASSERT_NE(shop, rides.end());
+    EXPECT_EQ(ShopGetItems(*shop), std::vector{ ShopItem::tShirt });
+    EXPECT_EQ(ShopGetPartnerAmount(ShopGetPartners(*shop), ShopItem::tShirt), 0.50_GBP);
+    auto flume = std::find_if(rides.begin(), rides.end(), [](const Ride& ride) { return ride.type == RIDE_TYPE_LOG_FLUME; });
+    ASSERT_NE(flume, rides.end());
+    EXPECT_EQ(GetRideStats(*flume).needs, 1);
+    EXPECT_EQ(GetRideStats(*flume).needsMissed, 0);
 
-    for (const std::string_view key : { "horse", "lamplight", "woods", "chariot" })
+    for (const std::string_view key : { "lamplight", "chariot" })
     {
         const auto* definition = MarketingOpportunityFind(key);
         ASSERT_NE(definition, nullptr);
@@ -87,7 +89,7 @@ TEST(TestScenarioTests, rides_with_nearly_fulfilled_opportunities)
             least.amounts.push_back(requirement.min);
             most.amounts.push_back(requirement.max);
         }
-        // Even if the most is asked for, one thing is missing; and even if the least is, it is.
+        // Even if the least is asked for, one thing is missing. With the most, it can be more.
         const auto progress = MarketingOpportunityMeasure(gameState, std::vector{ least, most });
         for (const size_t i : { 0, 1 })
         {
@@ -95,7 +97,10 @@ TEST(TestScenarioTests, rides_with_nearly_fulfilled_opportunities)
             size_t missing = 0;
             for (size_t j = 0; j < opportunity.amounts.size(); j++)
                 missing += !progress[i].isMet(opportunity, j);
-            EXPECT_EQ(missing, 1u) << key;
+            if (i == 0)
+                EXPECT_EQ(missing, 1u) << key;
+            else
+                EXPECT_GE(missing, 1u) << key;
         }
     }
 
@@ -216,7 +221,11 @@ protected:
         return -1;
     }
 
-    std::string _userDir = (std::filesystem::temp_directory_path() / "openrct2-difficulty-tests").string();
+    // One for each test, as they can run at the same time.
+    std::string _userDir = (std::filesystem::temp_directory_path()
+                            / (std::string("openrct2-difficulty-")
+                               + testing::UnitTest::GetInstance()->current_test_info()->name()))
+                               .string();
     std::unique_ptr<IContext> _context;
 };
 

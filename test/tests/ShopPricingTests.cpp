@@ -256,6 +256,7 @@ TEST_F(ShopPricingTests, every_partner_attraction)
     };
     auto& stall = FindStall();
     auto& other = Find(RIDE_TYPE_3D_CINEMA);
+    Find(RIDE_TYPE_LOG_FLUME).status = RideStatus::closed; // or it would be a partner too
     std::map<std::string_view, money64> sums;
     for (const auto& line : lines)
     {
